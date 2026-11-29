@@ -221,3 +221,9 @@
   .reg-attributes .reg-meta-list > div { grid-template-columns:minmax(0,1fr) minmax(0,1.4fr); }
   .reg-actions > div { flex-basis:100%; }
 }
+
+.url-browser { margin:16px 0; }
+.url-browser iframe { display:block; width:100%; height:clamp(240px,38vw,440px); border:0; background:white; }
+.reg-url [hidden] { display:none !important; }
+.url-browser .url-empty { display:grid; place-items:center; min-height:160px; padding:24px; text-align:center; }
+.reg-url [data-url-open] { color:var(--page4-ink); font-size:14px; }

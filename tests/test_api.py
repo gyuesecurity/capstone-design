@@ -41,6 +41,25 @@ class EvidenceApiTests(unittest.IsolatedAsyncioTestCase):
         for path in ("/assets/brand/credoc-wordmark.svg", "/page4/README.md", "/page4/server/main.py"):
             self.assertEqual((await self.client.get(path)).status_code, 404)
 
+    async def test_url_metadata_and_personal_folders(self):
+        owner = {"Authorization": "Bearer " + await self.register("owner@example.com")}
+        other = {"Authorization": "Bearer " + await self.register("guest@example.com")}
+        upload = await self.client.post("/api/evidence", headers=owner,
+                                        files={"file": ("url-record.txt", b"URL record", "text/plain")},
+                                        data={"kind": "웹페이지", "sourceUrl": "https://example.org", "purpose": "공지 확인"})
+        self.assertEqual(upload.status_code, 201, upload.text)
+        record = upload.json()
+        self.assertEqual((record["sourceUrl"], record["purpose"]), ("https://example.org", "공지 확인"))
+        item = "/api/library/items/" + record["id"]
+        await self.client.post("/api/library/folders", headers=owner, json={"name": "자료"})
+        for change in ({"starred": True}, {"folder": "자료"}):
+            self.assertEqual((await self.client.patch(item, headers=owner, json=change)).status_code, 200)
+        self.assertEqual((await self.client.patch(item, headers=other, json={"starred": True})).status_code, 404)
+        self.assertEqual((await self.client.patch(item, headers=owner, json={"folder": "없는 폴더"})).status_code, 422)
+        self.assertEqual((await self.client.get("/api/library", headers=owner)).json(), {
+            "folders": ["자료"], "items": {record["id"]: {"folder": "자료", "starred": True}}})
+        self.assertEqual((await self.client.get("/api/library", headers=other)).json(), {"folders": [], "items": {}})
+
     async def test_upload_verify_access_and_audit(self):
         owner = await self.register("owner@example.com")
         other = await self.register("other@example.com")

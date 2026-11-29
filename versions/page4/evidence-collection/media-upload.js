@@ -83,8 +83,8 @@
       if (!/\.(mp4|mov|webm|mp3|wav|m4a)$/i.test(file.name) ||
           (file.type && !/^(audio\/|video\/|application\/octet-stream$)/i.test(file.type))) {
         error = "MP4, MOV, WEBM 영상 또는 MP3, WAV, M4A 음성 파일을 선택해 주세요.";
-      } else if (!file.size || file.size > 50 * 1024 * 1024) {
-        error = "크기가 0보다 크고 50 MB 이하인 파일을 선택해 주세요.";
+      } else if (!file.size || file.size > 250 * 1024 * 1024) {
+        error = "크기가 0보다 크고 250 MB 이하인 파일을 선택해 주세요.";
       }
       if (!error) return true;
       showMessage(error);
@@ -129,7 +129,7 @@
       // Hash and metadata reads are independent, and both ignore an older selection.
       const hashReady = (async () => {
         try {
-          const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+          const digest = await actions.digest(selection);
           if (isCurrent()) metadata.hash.textContent = Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, "0")).join("");
         } catch (_) {
           if (isCurrent()) metadata.hash.textContent = "계산하지 못했습니다. 등록할 때 다시 계산합니다.";

@@ -15,7 +15,7 @@
   if (!bar) return;
 
   const labels = isUrl
-    ? ["URL 입력", "주소 확인", "수집 예정", "저장 예정"]
+    ? ["URL 입력", "주소 확인", "증거 등록"]
     : [fileLabels[page], "정보 확인", "증거 등록"];
   const list = document.createElement("ol");
   list.className = "registration-steps__list";
@@ -80,7 +80,7 @@
       empty: isUrl ? "수집할 웹페이지 주소를 입력하세요." : "등록할 파일을 선택하세요.",
       loading: isUrl ? "웹페이지 주소 확인 중…" : "파일 확인 중…",
       ready: isUrl ? "주소를 확인했습니다. 수집 정보를 확인해 주세요." : "정보를 확인한 후 등록하세요.",
-      submitting: isUrl ? "웹페이지 수집 중…" : "원본 파일 등록 중…",
+      submitting: isUrl ? "URL 기록 저장 중…" : "원본 파일 등록 중…",
       error: "처리하지 못했습니다. 안내를 확인한 후 다시 시도해 주세요.",
       complete: "증거 등록이 완료되었습니다.",
       unavailable: isUrl ? "주소 확인 완료 · 실제 수집 준비 중" : "미리보기를 재생할 수 없습니다. 파일 안내를 확인하세요."

@@ -185,6 +185,14 @@
 
   window.EvidenceListDisplay = { registrationTime, renderEvidenceId };
 
+  function fileDigest(selection) {
+    if (!selection.digest) {
+      selection.digest = selection.file.arrayBuffer().then(bytes => crypto.subtle.digest("SHA-256", bytes))
+        .catch(error => { delete selection.digest; throw error; });
+    }
+    return selection.digest;
+  }
+
   async function registerLocalFile(kind, fields, target) {
     if (registrationPending || !selectedUpload || uploadNeedsConfirmation === selectedUpload) return;
     registrationPending = true;
@@ -198,23 +206,23 @@
     setRegistrationState("submitting");
     const selection = selectedUpload;
     const file = selection.file;
-    const name = normalize(fields.name && fields.name.value) || file.name;
+    const name = normalize(fields.name && fields.name.value) || (kind === "웹페이지" ? new URL(fields.url.value).hostname : file.name);
     const description = fields.description ? fields.description.value : "";
     const memo = fields.memo ? fields.memo.value : "";
-    const source = fields.source ? fields.source.value : "직접 수집";
+    const urlInfo = kind === "웹페이지" ? { sourceUrl: fields.url.value, purpose: fields.purpose.value.trim() } : {};
+    const source = kind === "웹페이지" ? "웹에서 수집" : fields.source ? fields.source.value : "직접 수집";
     toast("선택한 파일을 등록하고 있습니다.");
     try {
       if (await api.enabled()) {
         serverUploadStarted = true;
-        const record = await api.upload(file, { name, kind, source, description, memo, selectedAt: selection.selectedAt });
+        const record = await api.upload(file, { name, kind, source, description, memo, ...urlInfo, selectedAt: selection.selectedAt });
         saved = true;
         setRegistrationState("complete");
-        const destination = { "파일": "evidence_file_complete.html", "이미지": "evidence_img_complete.html", "영상·음성": "evidence_video_complete.html" }[kind];
+        const destination = { "파일": "evidence_file_complete.html", "이미지": "evidence_img_complete.html", "영상·음성": "evidence_video_complete.html", "웹페이지": "evidence_url_complete.html" }[kind];
         window.location.href = `${destination}?id=${encodeURIComponent(record.id)}`;
         return;
       }
-      const bytes = await file.arrayBuffer();
-      const digest = await crypto.subtle.digest("SHA-256", bytes);
+      const digest = await fileDigest(selection);
       if (selectedUpload !== selection) {
         toast("선택한 파일이 변경되었습니다. 새 파일을 확인한 뒤 등록해 주세요.");
         return;
@@ -224,22 +232,22 @@
       const record = {
         id: `LOCAL-${localDateStamp()}-${crypto.randomUUID()}`,
         name: name, filename: file.name, type: extension ? extension[1].toUpperCase() : file.type || "기타",
-        mime: file.type, size: file.size, kind: kind, source: source, description: description, memo: memo,
+        ...urlInfo, mime: file.type, size: file.size, kind: kind, source: source, description: description, memo: memo,
         selectedAt: selection.selectedAt, registeredAt: now.toISOString(), registeredBy: "user",
         date: [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-"),
         sha256: Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join(""),
         status: "미검증", verificationStatus: "NOT_VERIFIED", storage: "browser"
       };
       await evidenceStore("readwrite", function (transaction) {
-        transaction.objectStore("files").put(new Blob([bytes], { type: file.type }), record.id);
+        transaction.objectStore("files").put(file, record.id);
         return transaction.objectStore("records").put(record);
       });
       saved = true;
       setRegistrationState("complete");
-      const destination = { "파일": "evidence_file_complete.html", "이미지": "evidence_img_complete.html", "영상·음성": "evidence_video_complete.html" }[kind];
+      const destination = { "파일": "evidence_file_complete.html", "이미지": "evidence_img_complete.html", "영상·음성": "evidence_video_complete.html", "웹페이지": "evidence_url_complete.html" }[kind];
       window.location.href = `${destination}?id=${encodeURIComponent(record.id)}`;
     } catch (error) {
-      const message = error.message || "파일을 등록하지 못했습니다. 다시 시도해 주세요.";
+      const message = error.name === "QuotaExceededError" ? "브라우저 저장 공간이 부족합니다. 사용 가능한 공간을 확인해 주세요." : error.message || "파일을 등록하지 못했습니다. 다시 시도해 주세요.";
       if (serverUploadStarted && (!error.status || error.status >= 500 || error.status === 408)) {
         uploadNeedsConfirmation = selectedUpload;
         confirmationTarget = target;
@@ -347,7 +355,7 @@
     const selectionTime = server ? "기록 안 함" : displayDate(record.selectedAt);
     const layer = showDialog(`
       <div class="evidence-dialog__head"><div><h2>증거 상세</h2><p>${storageNote}</p></div></div>
-      ${detailsMarkup([["증거 이름", record.name], ["파일명", record.filename], ["증거 ID", record.id], ["파일 유형", record.type], ["파일 크기", `${record.size.toLocaleString("ko-KR")} bytes`], ["등록 일시 (KST)", registrationTime(record).text], ["파일 선택 일시 (브라우저 기준)", selectionTime], ["SHA-256", record.sha256], ["무결성 상태", record.status], ["수집 출처", record.source], ["설명", record.description || "없음"], ["메모", record.memo || "없음"]])}
+      ${detailsMarkup([["증거 이름", record.name], ["파일명", record.filename], ["증거 ID", record.id], ["파일 유형", record.type], ["파일 크기", `${record.size.toLocaleString("ko-KR")} bytes`], ["등록 일시 (KST)", registrationTime(record).text], ["파일 선택 일시 (브라우저 기준)", selectionTime], ["SHA-256", record.sha256], ["무결성 상태", record.status], ["수집 출처", record.source], ...(record.sourceUrl ? [["웹페이지 URL", record.sourceUrl], ["수집 목적", record.purpose || "미입력"]] : []), ["설명", record.description || "없음"], ["메모", record.memo || "없음"]])}
       <div class="evidence-dialog__actions">${button("닫기", "close")}${record.access?.isOwner ? button("공유 관리", "share") : ""}${permitted(record, "DOWNLOAD") ? button("파일 다운로드", "download", "primary") : ""}</div>
     `, { wide: true });
     layer.querySelector('[data-dialog-action="close"]').addEventListener("click", closeDialog);
@@ -699,7 +707,10 @@
       description: createEditableField("설명", { name: "description", multiline: true, value: "", placeholder: "증거에 대한 설명을 입력하세요" }),
       memo: createEditableField("메모", { name: "memo", multiline: true, value: "", placeholder: "필요한 내용을 입력하세요" })
     };
-    if (config.kind === "웹페이지") fields.url = createUrlField(config.defaultUrl);
+    if (config.kind === "웹페이지") {
+      fields.url = createUrlField(config.defaultUrl);
+      fields.purpose = document.querySelector('[data-evidence-field="purpose"]');
+    }
     return fields;
   }
 
@@ -1036,7 +1047,7 @@
   function isHttpUrl(value) {
     try {
       const url = new URL(value);
-      return url.protocol === "http:" || url.protocol === "https:";
+      return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password;
     } catch (error) {
       return false;
     }
@@ -1047,11 +1058,14 @@
     fields.url.value = "";
     function reset() {
       fields.url.setCustomValidity("");
-      try { sessionStorage.removeItem(`evidence-url:${page}`); } catch (_) { /* No URL has been collected. */ }
-      const badge = document.querySelector("[data-url-badge]");
-      if (badge) badge.textContent = "주소 입력 대기";
-      const checked = document.querySelector("[data-url-checked]");
-      if (checked) checked.textContent = "주소 확인 후 표시";
+      const frame = document.querySelector(".url-browser iframe");
+      frame.hidden = true;
+      frame.removeAttribute("src");
+      const link = document.querySelector("[data-url-open]");
+      link.hidden = true;
+      link.removeAttribute("href");
+      document.querySelector(".url-empty").hidden = false;
+      document.querySelector("[data-url-checked]").textContent = "주소 입력 대기";
       setRegistrationState("empty");
     }
     fields.url.addEventListener("input", reset);
@@ -1060,20 +1074,23 @@
 
   function collectUrl(input) {
     if (!input) return false;
-    const value = normalize(input.value);
+    const raw = input.value.trim();
+    const value = raw && !/^[a-z][a-z0-9+.-]*:/i.test(raw) ? "https://" + raw : raw;
     input.value = value;
-    input.setCustomValidity(isHttpUrl(value) ? "" : "http 또는 https로 시작하는 웹페이지 주소를 입력해 주세요.");
+    input.setCustomValidity(isHttpUrl(value) ? "" : "로그인 정보가 포함되지 않은 http 또는 https 주소를 입력해 주세요.");
     if (!input.reportValidity()) {
       setRegistrationState("empty");
       return false;
     }
-    const badge = document.querySelector("[data-url-badge]");
-    if (badge) badge.textContent = "주소 확인 완료 · 미수집";
-    const checked = document.querySelector("[data-url-checked]");
-    if (checked) checked.textContent = value;
-    // Validating an address is not a collection request or a saved evidence record.
-    setRegistrationState("unavailable");
-    toast("주소를 확인했습니다. 실제 웹페이지 수집과 저장은 준비 중입니다.");
+    const link = document.querySelector("[data-url-open]");
+    link.href = value;
+    link.hidden = false;
+    const frame = document.querySelector(".url-browser iframe");
+    if (frame.getAttribute("src") !== link.href) frame.src = link.href;
+    frame.hidden = false;
+    document.querySelector(".url-empty").hidden = true;
+    document.querySelector("[data-url-checked]").textContent = link.href;
+    setRegistrationState("ready");
     return true;
   }
 
@@ -1162,6 +1179,102 @@
     }
   }
 
+  async function setupFolders(server, refresh) {
+    const filter = document.querySelector("[data-folder-filter]");
+    const favorites = document.querySelector("[data-star-filter]");
+    const form = document.querySelector("[data-folder-create]");
+    const status = document.querySelector("[data-folder-feedback]");
+    const prefix = "page4-library:";
+    const state = server ? await (await api.request("/api/library")).json() : { folders: [], items: {} };
+    if (!server) {
+      for (const key of Object.keys(localStorage).filter(key => key.startsWith(prefix))) {
+        const entry = key.slice(prefix.length);
+        if (entry.startsWith("folder:")) state.folders.push(localStorage.getItem(key));
+        else {
+          const [field, id] = entry.split(":");
+          if (field === "starred" || field === "assigned") {
+            (state.items[id] ||= {})[field === "assigned" ? "folder" : field] =
+              field === "starred" ? localStorage.getItem(key) === "true" : localStorage.getItem(key);
+          }
+        }
+      }
+    }
+    const selects = [];
+    function appendFolder(name) {
+      if (!Array.from(filter.options).some(option => option.value === "folder:" + name)) {
+        filter.add(new Option(name, "folder:" + name));
+        selects.forEach(select => select.add(new Option(name, name)));
+      }
+    }
+    state.folders.sort().forEach(appendFolder);
+    form.onsubmit = async event => {
+      event.preventDefault();
+      const input = form.querySelector("input");
+      const name = input.value.trim();
+      if (!name) { status.textContent = "폴더 이름을 입력하세요."; return; }
+      form.querySelector("button").disabled = true;
+      try {
+        if (server) await api.request("/api/library/folders", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({name}) });
+        else localStorage.setItem(prefix + "folder:" + name, name);
+        if (!state.folders.includes(name)) state.folders.push(name);
+        appendFolder(name);
+        input.value = "";
+        status.textContent = name + " 폴더를 사용할 수 있습니다.";
+      } catch (error) { status.textContent = error.message; }
+      finally { form.querySelector("button").disabled = false; }
+    };
+    function toggleStars(on) {
+      favorites.setAttribute("aria-pressed", String(on));
+      favorites.textContent = (on ? "★" : "☆") + " 즐겨찾기만 보기";
+    }
+    favorites.onclick = () => { toggleStars(favorites.getAttribute("aria-pressed") !== "true"); refresh(); };
+    filter.onchange = refresh;
+    return {
+      reset() { filter.value = ""; toggleStars(false); },
+      matches(record) {
+        const item = state.items[record.id] || {};
+        return (!filter.value || filter.value === (item.folder ? "folder:" + item.folder : "-")) &&
+          (favorites.getAttribute("aria-pressed") !== "true" || item.starred);
+      },
+      controls(record) {
+        const item = state.items[record.id] ||= {};
+        const group = document.createElement("div");
+        group.className = "library-row-tools";
+        const star = document.createElement("button");
+        star.type = "button";
+        star.setAttribute("aria-label", record.name + " 즐겨찾기");
+        const select = document.createElement("select");
+        select.setAttribute("aria-label", record.name + " 폴더");
+        select.add(new Option("미분류", ""));
+        state.folders.forEach(name => select.add(new Option(name, name)));
+        selects.push(select);
+        function paint() {
+          star.textContent = item.starred ? "★" : "☆";
+          star.setAttribute("aria-pressed", String(Boolean(item.starred)));
+          select.value = item.folder || "";
+        }
+        async function save(field, value) {
+          star.disabled = select.disabled = true;
+          try {
+            if (server) await api.request("/api/library/items/" + encodeURIComponent(record.id), {
+              method:"PATCH", headers:{"Content-Type":"application/json"}, body:JSON.stringify({[field]:value})
+            });
+            else localStorage.setItem(prefix + (field === "folder" ? "assigned" : field) + ":" + record.id, String(value));
+            item[field] = value;
+            status.textContent = record.name + "의 분류를 저장했습니다.";
+            refresh();
+          } catch (error) { status.textContent = error.message; }
+          finally { paint(); star.disabled = select.disabled = false; }
+        }
+        star.onclick = () => save("starred", !item.starred);
+        select.onchange = () => save("folder", select.value);
+        paint();
+        group.append(star, select);
+        return group;
+      }
+    };
+  }
+
   async function setupEvidenceManagement() {
     if (page !== "evidence.html") return;
     const tableHeader = document.querySelector("[data-evidence-table-header]");
@@ -1169,11 +1282,12 @@
     const notice = document.querySelector("[data-evidence-scope]");
     const empty = document.querySelector(".evidence-local-empty");
     const counts = Array.from(document.querySelectorAll("[data-evidence-count]"));
-    let stored, server;
+    let stored, server, organizer;
     try {
       server = await api.enabled();
       notice.textContent = server ? "직접 등록했거나 공유받은 증거를 확인할 수 있습니다." : "이 브라우저에 등록한 증거입니다. 브라우저 데이터를 삭제하면 파일도 삭제됩니다.";
       stored = await (server ? api.list("all") : evidenceStore("readonly", tx => tx.objectStore("records").getAll()));
+      organizer = await setupFolders(server, () => applyFilters());
     } catch (error) {
       empty.textContent = `증거 목록을 불러오지 못했습니다. ${error.message || "새로고침해 주세요."}`;
       counts.forEach(element => { element.textContent = "불러오기 실패"; });
@@ -1206,7 +1320,7 @@
         const restriction = verificationRestriction(record);
         if (restriction) filename.textContent += ` · ${restriction}`;
       }
-      cells[1].append(title, filename);
+      cells[1].append(title, filename, organizer.controls(record));
       cells[1].classList.add("evidence-local-name");
       cells[2].textContent = record.type;
       const registration = registrationTime(record);
@@ -1294,7 +1408,7 @@
       const status = statusFilter && statusFilter.value;
       const date = dateFilter && dateFilter.value;
       matchingRecords = orderedRecords.filter(function (record) {
-        return (!query || `${record.name} ${record.filename || ""} ${record.id}`.toLowerCase().includes(query)) &&
+        return organizer.matches(record) && (!query || `${record.name} ${record.filename || ""} ${record.id}`.toLowerCase().includes(query)) &&
           (!type || record.type === type) && (!status || record.status === status) && (!date || record.registration.day === date);
       });
       currentPage = 0;
@@ -1326,7 +1440,7 @@
         updateSelection();
       });
       record.row.addEventListener("click", function (event) {
-        if (record.checkbox.disabled || event.target.closest("input, label, button, a, .evidence-id-cell")) return;
+        if (record.checkbox.disabled || event.target.closest("input, select, label, button, a, .evidence-id-cell")) return;
         record.checkbox.checked = !record.checkbox.checked;
         record.checkbox.dispatchEvent(new Event("change", { bubbles: true }));
       });
@@ -1343,6 +1457,7 @@
     }
     document.querySelector(".evidence-filter-apply").addEventListener("click", applyFilters);
     document.querySelector(".evidence-filter-reset").addEventListener("click", function () {
+      organizer.reset();
       if (search) search.value = "";
       [typeFilter, statusFilter, dateFilter].filter(Boolean).forEach(function (control) { control.value = ""; });
       applyFilters();
@@ -1384,14 +1499,14 @@
       "evidence_file.html": { kind: "파일", meta: "문서 · 파일", submit: "증거 등록", select: "파일 선택", accept: "*/*" },
       "evidence_img.html": { kind: "이미지", meta: "이미지 파일", submit: "이미지 증거 등록", select: "이미지 선택", accept: "image/*" },
       "evidence_video.html": { kind: "영상·음성", meta: "영상 · 음성 파일", submit: "영상·음성 증거 등록", select: "파일 선택", accept: "video/*,audio/*" },
-      "evidence_url.html": { kind: "웹페이지", meta: "본문과 메타데이터 수집", submit: "시연 결과 보기", select: "주소 확인", defaultUrl: "https://example.com/article/123" }
+      "evidence_url.html": { kind: "웹페이지", meta: "본문과 메타데이터 수집", submit: "URL 증거 등록", select: "주소 확인", defaultUrl: "https://example.com/article/123" }
     };
     const config = configs[page];
     if (!config) return;
     const fields = setupEvidenceFields(config);
     setupFileUploadDetails(fields);
     setupImageUploadDetails(fields);
-    if (config.kind === "영상·음성") window.EvidenceMediaUpload.setup(fields, { getSelection: () => selectedUpload, toast });
+    if (config.kind === "영상·음성") window.EvidenceMediaUpload.setup(fields, { getSelection: () => selectedUpload, digest: fileDigest, toast });
     if (config.kind !== "웹페이지") {
       window.addEventListener("pageshow", event => {
         if (event.persisted && !registrationPending) setRegistrationState(selectedUpload ? "ready" : "empty");
@@ -1412,12 +1527,14 @@
     bind(config.submit, function (target) {
       if (config.kind === "웹페이지") {
         if (!collectUrl(fields.url)) return;
-        try {
-          sessionStorage.setItem("evidence-url:evidence_url.html", fields.url.value);
-          window.location.href = "evidence_url_complete.html";
-        } catch {
-          toast("주소를 이 탭에 보관하지 못했습니다. 브라우저 저장소 사용을 허용한 뒤 다시 시도해 주세요.");
-        }
+        if (registrationPending || (uploadNeedsConfirmation && uploadNeedsConfirmation === selectedUpload)) return;
+        const selectedAt = new Date().toISOString();
+        const file = new File([JSON.stringify({
+          url: fields.url.value, purpose: fields.purpose.value.trim(), recordedAt: selectedAt,
+          name: fields.name.value.trim(), description: fields.description.value, memo: fields.memo.value
+        }, null, 2)], "url-record.txt", { type: "text/plain;charset=utf-8" });
+        selectedUpload = { file, selectedAt };
+        registerLocalFile(config.kind, fields, target);
         return;
       }
       if (fields.canRegister && !fields.canRegister()) {
@@ -1451,20 +1568,7 @@
   }
 
   async function setupEvidenceCompletion() {
-    if (page === "evidence_url_complete.html") {
-      const url = document.querySelector("[data-completion-url]");
-      if (url) {
-        try {
-          const checked = sessionStorage.getItem("evidence-url:evidence_url.html");
-          url.textContent = checked || "입력 기록 없음";
-          const summary = document.querySelector("[data-confirmed-url-summary]");
-          if (checked && summary) summary.textContent = "입력한 주소의 형식을 확인했습니다. 원본 수집과 서버 저장은 준비 중입니다.";
-        }
-        catch (_) { url.textContent = "입력 기록 없음"; }
-      }
-      return;
-    }
-    if (!["evidence_file_complete.html", "evidence_img_complete.html", "evidence_video_complete.html"].includes(page)) return;
+    if (!["evidence_file_complete.html", "evidence_img_complete.html", "evidence_video_complete.html", "evidence_url_complete.html"].includes(page)) return;
     const intro = document.querySelector(".completion-intro");
     const heading = intro.querySelector("h1");
     const summary = intro.querySelector("p");
@@ -1491,6 +1595,7 @@
       }
       const fields = [
         ["증거 이름", record.name],
+        ...(record.sourceUrl ? [["웹페이지 URL", record.sourceUrl], ["수집 목적", record.purpose || "미입력"]] : []),
         ["파일", record.filename],
         ["파일 크기", Number.isFinite(record.size) ? `${record.size.toLocaleString("ko-KR")} bytes` : null],
         ["증거 ID", record.id],

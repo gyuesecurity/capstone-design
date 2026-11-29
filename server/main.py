@@ -22,6 +22,8 @@ from .web_files import public_files
 
 ROOT = Path(__file__).resolve().parent.parent
 MAX_FILE_SIZE = 50 * 1024 * 1024
+MEDIA_MAX_SIZE = 250 * 1024 * 1024
+MEDIA_EXTENSIONS = {".mp4", ".mov", ".webm", ".mp3", ".wav", ".m4a"}
 CHUNK_SIZE = 1024 * 1024
 ALLOWED_EXTENSIONS = {
     ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".zip", ".txt", ".csv",
@@ -122,11 +124,21 @@ def create_app(data_dir: str | Path | None = None) -> FastAPI:
               id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL REFERENCES users(id),
               action TEXT NOT NULL, evidence_id TEXT, created_at TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS library_folders (
+                user_id TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY(user_id, name)
+            );
+            CREATE TABLE IF NOT EXISTS library_items (
+                user_id TEXT NOT NULL, evidence_id TEXT NOT NULL, folder TEXT NOT NULL DEFAULT '',
+                starred INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(user_id, evidence_id)
+            );
             CREATE INDEX IF NOT EXISTS audit_user_date ON audit(user_id, created_at DESC);
         """)
 
         connection.execute("BEGIN IMMEDIATE")
         evidence_columns = {col["name"] for col in connection.execute("PRAGMA table_info(evidence)")}
+        for column in ("source_url", "purpose"):
+            if column not in evidence_columns:
+                connection.execute(f"ALTER TABLE evidence ADD COLUMN {column} TEXT")
         if "selected_at" not in evidence_columns:
             connection.execute("ALTER TABLE evidence ADD COLUMN selected_at TEXT")
         if "registered_by" not in evidence_columns:
@@ -191,7 +203,7 @@ def create_app(data_dir: str | Path | None = None) -> FastAPI:
         return {
             "id": row["id"], "name": row["name"], "filename": row["filename"],
             "type": row["type"], "mime": row["mime"], "size": row["size"],
-            "kind": row["kind"], "source": row["source"], "description": row["description"], "memo": row["memo"],
+            "sourceUrl": row["source_url"], "purpose": row["purpose"], "kind": row["kind"], "source": row["source"], "description": row["description"], "memo": row["memo"],
             "access": {"isOwner": owner, "permissions": permissions},
             "selectedAt": row["selected_at"], "registeredAt": row["registered_at"], "registeredBy": row["registered_by"],
             "date": row["registered_at"][:10], "sha256": row["sha256"],
@@ -201,7 +213,7 @@ def create_app(data_dir: str | Path | None = None) -> FastAPI:
 
     @app.get("/api/health")
     def health():
-        return {"backend": True, "maxFileSize": MAX_FILE_SIZE, "extensions": sorted(ALLOWED_EXTENSIONS)}
+        return {"backend": True, "maxFileSize": MAX_FILE_SIZE, "maxMediaSize": MEDIA_MAX_SIZE, "extensions": sorted(ALLOWED_EXTENSIONS)}
 
     @app.post("/api/auth/register", status_code=201)
     def register(payload: Registration):
@@ -274,6 +286,7 @@ def create_app(data_dir: str | Path | None = None) -> FastAPI:
     @app.post("/api/evidence", status_code=201)
     async def upload_evidence(
         selectedAt: datetime | None = Form(None), file: UploadFile = File(...), name: str = Form(""), kind: str = Form("파일"),
+        sourceUrl: str = Form(""), purpose: str = Form(""),
         source: str = Form("직접 수집"), description: str = Form(""), memo: str = Form(""),
         user: sqlite3.Row = Depends(current_user),
     ):
@@ -283,7 +296,7 @@ def create_app(data_dir: str | Path | None = None) -> FastAPI:
         extension = Path(filename).suffix.lower()
         if extension not in ALLOWED_EXTENSIONS:
             raise HTTPException(415, "허용되지 않은 파일 형식입니다.")
-        if len(name) > 200 or len(kind) > 50 or len(source) > 200 or len(description) > 4000 or len(memo) > 4000:
+        if len(sourceUrl) > 4096 or len(purpose) > 1000 or len(name) > 200 or len(kind) > 50 or len(source) > 200 or len(description) > 4000 or len(memo) > 4000:
             raise HTTPException(422, "입력 길이를 확인해 주세요.")
         if selectedAt is not None and selectedAt.utcoffset() is None:
             raise HTTPException(422, "파일 선택 시각에는 시간대가 필요합니다.")
@@ -292,6 +305,7 @@ def create_app(data_dir: str | Path | None = None) -> FastAPI:
         stored_name = uuid.uuid4().hex
         target = files_dir / stored_name
         flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+        limit = MEDIA_MAX_SIZE if extension in MEDIA_EXTENSIONS else MAX_FILE_SIZE
         size = 0
         digest = hashlib.sha256()
         try:
@@ -299,8 +313,8 @@ def create_app(data_dir: str | Path | None = None) -> FastAPI:
             with os.fdopen(descriptor, "wb") as output:
                 while chunk := await file.read(CHUNK_SIZE):
                     size += len(chunk)
-                    if size > MAX_FILE_SIZE:
-                        raise HTTPException(413, "파일은 50 MB 이하만 등록할 수 있습니다.")
+                    if size > limit:
+                        raise HTTPException(413, f"파일은 {limit // (1024 * 1024)} MB 이하만 등록할 수 있습니다.")
                     digest.update(chunk)
                     output.write(chunk)
                 output.flush()
@@ -310,11 +324,11 @@ def create_app(data_dir: str | Path | None = None) -> FastAPI:
             with closing(connect()) as connection, connection:
                 connection.execute("""INSERT INTO evidence
                     (id, owner_id, name, filename, stored_name, type, mime, size, kind, source, description,
-                     memo, registered_at, sha256, verification_status, selected_at, registered_by)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT name FROM users WHERE id = ?))""",
+                     memo, registered_at, sha256, verification_status, selected_at, source_url, purpose, registered_by)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT name FROM users WHERE id = ?))""",
                                    (evidence_id, user["id"], name.strip() or filename, filename, stored_name,
                                     extension[1:].upper(), file.content_type or "application/octet-stream", size,
-                                    kind, source, description, memo, now, digest.hexdigest(), "NOT_VERIFIED", selected_at, user["id"]))
+                                    kind, source, description, memo, now, digest.hexdigest(), "NOT_VERIFIED", selected_at, sourceUrl, purpose, user["id"]))
                 connection.execute("INSERT INTO audit(user_id, action, evidence_id, created_at) VALUES (?, ?, ?, ?)",
                                    (user["id"], "upload", evidence_id, now))
                 row = owned_evidence(connection, user["id"], evidence_id)
@@ -326,6 +340,42 @@ def create_app(data_dir: str | Path | None = None) -> FastAPI:
             raise
         finally:
             await file.close()
+
+    @app.get("/api/library")
+    def library(user: sqlite3.Row = Depends(current_user)):
+        with closing(connect()) as connection:
+            folders = [r["name"] for r in connection.execute(
+                "SELECT name FROM library_folders WHERE user_id = ? ORDER BY name", (user["id"],))]
+            items = {r["evidence_id"]: {"folder": r["folder"], "starred": bool(r["starred"])}
+                     for r in connection.execute("SELECT * FROM library_items WHERE user_id = ?", (user["id"],))}
+            return {"folders": folders, "items": items}
+
+    @app.post("/api/library/folders")
+    def create_folder(payload: dict, user: sqlite3.Row = Depends(current_user)):
+        name = payload.get("name")
+        if not isinstance(name, str) or not 1 <= len(name.strip()) <= 60:
+            raise HTTPException(422, "폴더 이름은 1~60자로 입력해 주세요.")
+        with closing(connect()) as connection, connection:
+            connection.execute("INSERT OR IGNORE INTO library_folders VALUES (?, ?)", (user["id"], name.strip()))
+        return {"ok": True}
+
+    @app.patch("/api/library/items/{evidence_id}")
+    def organize(evidence_id: str, payload: dict, user: sqlite3.Row = Depends(current_user)):
+        if len(payload) != 1 or not set(payload) <= {"folder", "starred"}:
+            raise HTTPException(422, "폴더 또는 즐겨찾기를 지정하세요.")
+        field, value = next(iter(payload.items()))
+        with closing(connect()) as connection, connection:
+            accessible(connection, user["id"], evidence_id)
+            if field == "folder" and (not isinstance(value, str) or (value and not connection.execute(
+                "SELECT 1 FROM library_folders WHERE user_id = ? AND name = ?", (user["id"], value)
+            ).fetchone())):
+                raise HTTPException(422, "사용할 폴더를 확인해 주세요.")
+            if field == "starred" and not isinstance(value, bool):
+                raise HTTPException(422, "즐겨찾기 값을 확인해 주세요.")
+            connection.execute(f"""INSERT INTO library_items(user_id, evidence_id, {field}) VALUES (?, ?, ?)
+                ON CONFLICT(user_id, evidence_id) DO UPDATE SET {field} = excluded.{field}""",
+                               (user["id"], evidence_id, value))
+        return {"ok": True}
 
     @app.get("/api/evidence")
     def list_evidence(user: sqlite3.Row = Depends(current_user)):

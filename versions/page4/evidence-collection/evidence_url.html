@@ -30,54 +30,31 @@
         <a href="evidence.html">증거 관리</a><span aria-hidden="true">›</span>
         <a href="chose_evidence.html">증거 등록</a><span aria-hidden="true">›</span><span aria-current="page">URL 수집</span>
       </nav>
-      <header class="reg-intro"><h1>URL 수집</h1><p>웹페이지 주소의 형식을 확인하고 수집 화면 예시를 살펴보세요.</p></header>
+      <header class="reg-intro"><h1>URL 수집</h1><p>웹페이지를 미리 보고, 주소와 수집 목적을 증거로 기록하세요.</p></header>
       <div data-registration-steps></div>
       <section class="reg-panel reg-address">
         <div class="reg-panel-title"><h2>수집할 웹페이지 URL</h2></div>
         <div><label class="reg-sr" for="registration-url">웹페이지 URL</label>
-          <input type="url" id="registration-url" data-evidence-field="url" name="url" placeholder="https://example.com/notice/2026-1106" autocomplete="url" required>
+          <input type="url" id="registration-url" data-evidence-field="url" name="url" maxlength="4096" placeholder="https://example.com/notice/2026-1106" autocomplete="url" required>
           <button type="button" class="reg-button reg-primary" data-registration-primary>주소 확인</button></div>
       </section>
       <section class="reg-panel reg-web-preview">
-        <div class="reg-panel-title"><h2>웹페이지 미리보기</h2><span>미리보기 예시</span></div>
-        <div class="reg-web-content">
-          <div class="reg-browser" aria-label="수집 화면 예시">
-            <div class="reg-browser-bar"><span aria-hidden="true">● ● ●</span>example.com/notice/2026-1106</div>
-            <article><header><strong>DIGITAL JOURNAL</strong><small>기술 · 보안 · 인사이트</small></header>
-              <small>보안 · 디지털 포렌식</small><h3>디지털 증거 관련 기사</h3>
-              <small>2026.10.08 · 디지털 저널 편집부 · 읽는 시간 3분</small>
-              <div class="reg-article-body"><div class="reg-article-image" aria-hidden="true"><img src="assets/evidence/image.svg" width="28" height="28" alt=""></div><div><p>디지털 환경에서 증거의 신뢰성을 확보하려면 원본 정보와 수집 시점의 기록을 함께 보존해야 합니다.</p>
-              <p>웹페이지는 언제든 변경될 수 있습니다. HTML, 화면 캡처와 메타데이터를 함께 기록하면 수집 당시의 상태를 확인할 수 있습니다.</p></div></div>
-            </article>
-          </div>
-          <div class="reg-web-info"><h3>기본 정보</h3>
-            <dl class="reg-meta-list"><div><dt>페이지 제목 예시</dt><dd>디지털 증거 관련 기사</dd></div>
-              <div><dt>입력한 URL</dt><dd data-url-checked>주소 확인 후 표시</dd></div>
-              <div><dt>예시 도메인</dt><dd>example.com</dd></div>
-              <div><dt>페이지 유형</dt><dd>웹페이지</dd></div>
-              <div><dt>수집 상태</dt><dd><span class="reg-tag">준비 중</span></dd></div>
-              <div><dt>주소 확인 상태</dt><dd data-url-badge role="status">주소 입력 대기</dd></div>
-            </dl>
-          </div>
+        <div class="reg-panel-title"><h2>웹페이지 미리보기</h2><a data-url-open hidden target="_blank" rel="noopener noreferrer">원본 새 탭에서 열기 ↗</a></div>
+        <div class="reg-browser url-browser">
+          <div class="reg-browser-bar"><span aria-hidden="true">● ● ●</span><strong data-url-checked>주소 입력 대기</strong></div>
+          <p class="url-empty">주소를 입력하고 ‘주소 확인’을 누르면 이곳에 웹페이지가 표시됩니다.</p>
+          <iframe title="입력한 웹페이지 미리보기" sandbox="allow-scripts" referrerpolicy="no-referrer" hidden></iframe>
         </div>
-        <div class="reg-collection-scope"><strong>수집 예정 항목</strong><p>원본 HTML · 화면 캡처 · 페이지 메타데이터(제목, 설명, Open Graph) · 수집 시각</p></div>
+        <p class="reg-footnote">사이트가 미리보기를 제한하면 원본을 새 탭에서 확인하세요. 증거에는 입력한 주소와 수집 정보를 저장합니다.</p>
       </section>
-      <div class="reg-pair">
-        <section class="reg-panel reg-web-integrity">
-          <div class="reg-panel-title"><h2>무결성 정보</h2><span>읽기 전용</span></div>
-          <dl class="reg-web-readout"><div><dt>SHA-256 예시</dt><dd><code class="reg-hash">a8f5f167f44f4964e6c998dee827110c…9c21</code></dd></div>
-            <div><dt>수집 시각 예시</dt><dd>2026/10/08 15:32:21</dd></div>
-            <div><dt>Chain of Custody</dt><dd>준비 중</dd></div>
-          </dl>
-          <p class="reg-footnote">실제 웹페이지 수집과 저장 기능을 준비 중입니다.</p>
-        </section>
+      <div>
         <section class="reg-panel reg-information">
           <div class="reg-panel-title"><h2>증거 정보</h2></div>
 
           <div class="reg-fields reg-fields-stack">
             <div class="reg-field"><label for="registration-name">증거 이름</label><input type="text" data-evidence-field="name" id="registration-name" name="name" placeholder="공지 페이지"></div>
             <div class="reg-field"><label for="registration-description">설명</label><textarea data-evidence-field="description" id="registration-description" name="description" rows="2" placeholder="사건 관련 공지 페이지 수집본입니다."></textarea></div>
-            <div class="reg-field"><label for="registration-purpose">수집 목적</label><input type="text" data-evidence-field="purpose" id="registration-purpose" name="purpose" placeholder="필요한 경우 입력"></div>
+            <div class="reg-field"><label for="registration-purpose">수집 목적</label><input type="text" data-evidence-field="purpose" id="registration-purpose" name="purpose" maxlength="1000" placeholder="필요한 경우 입력"></div>
             <div class="reg-field"><label for="registration-memo">메모</label><textarea data-evidence-field="memo" id="registration-memo" name="memo" rows="2" placeholder="필요한 내용을 입력하세요"></textarea></div>
           </div>
         </section>
@@ -86,7 +63,7 @@
       <footer class="reg-actions">
         <a class="reg-button" href="chose_evidence.html" data-navigation-ready="true" title="취소">취소</a>
         <div>
-        <button type="button" class="reg-button reg-primary" data-registration-primary>시연 결과 보기</button></div>
+        <button type="button" class="reg-button reg-primary" data-registration-primary>URL 증거 등록</button></div>
       </footer>
     </main>
   </div>

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>URL 수집 시연 결과 | CredOc</title>
+  <title>URL 증거 등록 완료 | CredOc</title>
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="page4-workspace.css">
   <link rel="stylesheet" href="evidence-collection.css">
@@ -29,25 +29,23 @@
       <nav class="completion-breadcrumb" aria-label="현재 위치">
         <a href="evidence.html">증거 관리</a><span aria-hidden="true">&gt;</span>
         <a href="chose_evidence.html">증거 등록</a><span aria-hidden="true">&gt;</span>
-        <a href="evidence_url.html">URL 수집</a><span aria-hidden="true">&gt;</span>
-        <span aria-current="page">시연 결과</span>
+        <a href="evidence_url.html">URL 증거</a><span aria-hidden="true">&gt;</span>
+        <span aria-current="page">등록 완료</span>
       </nav>
-      <section class="completion-intro" data-state="demo" aria-labelledby="completion-title" aria-live="polite">
-        <span class="completion-check" aria-hidden="true">i</span>
+      <section class="completion-intro" data-state="loading" aria-labelledby="completion-title" aria-live="polite">
+        <span class="completion-check" aria-hidden="true">…</span>
         <div>
-          <h1 id="completion-title">URL 수집 시연 결과</h1>
-          <p data-confirmed-url-summary>이 탭에서 확인한 주소가 없습니다.</p>
+          <h1 id="completion-title">등록 정보를 확인하고 있습니다.</h1>
+          <p></p>
         </div>
       </section>
-      <section class="completion-card" aria-labelledby="completion-info">
-        <h2 id="completion-info">확인한 주소</h2>
-        <dl class="completion-details">
-          <div data-field="url"><dt>입력한 URL</dt><dd data-completion-url>입력 기록 없음</dd></div>
-        </dl>
+      <section class="completion-card" aria-labelledby="completion-info" hidden>
+        <h2 id="completion-info">등록 정보</h2>
+        <dl class="completion-details" data-completion-details></dl>
       </section>
       <div class="completion-actions">
-        <a class="account-button" href="evidence_url.html">다른 주소 확인</a>
-        <a class="account-button account-button--primary" href="evidence.html">증거 관리로 이동</a>
+        <a class="account-button" href="evidence.html">증거 관리로 이동</a>
+        <button class="account-button account-button--primary" type="button" data-completion-detail disabled>증거 상세보기</button>
       </div>
     </main>
   </div>
