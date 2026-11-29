@@ -4,7 +4,6 @@ from pathlib import Path
 from shutil import copy2
 from tempfile import TemporaryDirectory
 
-
 ROOT = Path(__file__).resolve().parents[1]
 FEATURES = (
     "home", "dashboard", "auth", "account", "evidence-collection",
