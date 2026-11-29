@@ -1,5 +1,14 @@
 # EVIDENCE
 
+## 웹 화면 버전
+
+| 버전 | 소스 | 서버 실행 후 열기 |
+| --- | --- | --- |
+| 기존 화면 | [versions/previous](versions/previous/) | [http://127.0.0.1:8000/](http://127.0.0.1:8000/) |
+| Page 4 디자인 적용본 | [versions/page4](versions/page4/) | [http://127.0.0.1:8000/page4/](http://127.0.0.1:8000/page4/) |
+
+두 버전은 같은 API, 계정과 증거 데이터를 사용합니다. FastAPI가 API와 정적 화면을 같은 출처에서 제공합니다.
+
 디지털 증거 파일을 등록하고 SHA-256으로 원본 일치 여부를 재검증하는 캡스톤 프로젝트입니다. 소유자는 증거 상세의 **공유 관리**에서 가입한 이메일로 조회를 허용하고, 원본 다운로드와 검증 권한을 각각 부여하거나 회수할 수 있습니다. 증거 관리, 검증, 보고서·패키지, 감사 기록과 Chain of Custody는 같은 서버 데이터베이스를 사용합니다.
 
 ## 기술과 실행
@@ -16,11 +25,9 @@ cd D:\CDamerica\capstone-design
 python -m pip install -r requirements.txt
 $env:EVIDENCE_ALLOW_DEV_KEY_GENERATION = "true" # 로컬 개발에서만 사용
 python -m uvicorn server.main:app --host 127.0.0.1 --port 8000
-# 새 터미널에서 실행
-python scripts/dev_proxy.py --frontend . --port 5500 --backend http://127.0.0.1:8000
 ```
 
-브라우저에서 `http://127.0.0.1:5500/index.html`을 엽니다. FastAPI는 API만 제공하고 개발용 프록시가 화면 파일을 제공하면서 `/api/*` 요청을 8000번 포트로 전달합니다. `python -m http.server`나 GitHub Pages로만 열면 서버 API 대신 이전 IndexedDB 시연 모드가 실행됩니다. 외부 공개 시에는 HTTPS와 정적 파일·API를 같은 출처로 묶는 운영용 리버스 프록시가 필요합니다. `EVIDENCE_DATA_DIR` 환경 변수로 데이터 폴더를 바꿀 수 있으며 `data/`는 Git에서 제외됩니다.
+브라우저에서 `http://127.0.0.1:8000/`을 엽니다. FastAPI가 두 화면 버전과 `/api/*`를 같은 출처에서 제공합니다. `python -m http.server`나 GitHub Pages로만 열면 서버 API 대신 이전 IndexedDB 시연 모드가 실행됩니다. 외부 공개 시에는 HTTPS를 적용하고 `EVIDENCE_ALLOW_DEV_KEY_GENERATION`을 사용하지 마세요. `EVIDENCE_DATA_DIR` 환경 변수로 데이터 폴더를 바꿀 수 있으며 `data/`는 Git에서 제외됩니다.
 
 ## 주요 기능
 

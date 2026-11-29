@@ -4,6 +4,7 @@ data/
 .venv/
 .deps/
 .test-data/
+.build/
 node_modules/
 .env
 .env.*

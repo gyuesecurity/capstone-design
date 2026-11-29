@@ -34,11 +34,10 @@ jobs:
           export EVIDENCE_ALLOW_DEV_KEY_GENERATION=true
           python -m uvicorn server.main:app --host 127.0.0.1 --port 8178 > /tmp/evidence-server.log 2>&1 &
           server_pid=$!
-          python scripts/dev_proxy.py --frontend . --port 8177 --backend http://127.0.0.1:8178 > /tmp/evidence-proxy.log 2>&1 &
-          proxy_pid=$!
-          trap 'kill "$proxy_pid" "$server_pid" 2>/dev/null || true' EXIT
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           for attempt in {1..30}; do
-            if curl --fail --silent http://127.0.0.1:8177/api/health >/dev/null; then break; fi
+            if curl --fail --silent http://127.0.0.1:8178/api/health >/dev/null; then break; fi
             sleep 1
           done
+          export EVIDENCE_TEST_URL=http://127.0.0.1:8178/
           npm run test:browser

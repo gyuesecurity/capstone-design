@@ -20,10 +20,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse, RedirectResponse
 
 from .db import open_storage
 from .routers import account, auth, custody, evidence, health, packages, reports, shares
+from .web_files import public_files
 
 
 def create_app(data_dir: str | Path | None = None) -> FastAPI:
@@ -43,6 +45,27 @@ def create_app(data_dir: str | Path | None = None) -> FastAPI:
     app.include_router(shares.router)   # 5단계 추가: 증거 공유 (P2, P3, P4)
     app.include_router(reports.router)  # 7단계 추가: 보고서 (R1~R4)
     app.include_router(packages.router)  # 8단계 추가: 증거 패키지 (K1~K4)
+
+    # Serve both maintained frontend versions from the same origin as the API.
+    web_files = public_files()
+    web_files.update({f"page4/{url}": source for url, source in public_files("page4").items()})
+
+    @app.get("/", include_in_schema=False)
+    def home():
+        return RedirectResponse("/index.html")
+
+    @app.get("/page4", include_in_schema=False)
+    @app.get("/page4/", include_in_schema=False)
+    def page4_home():
+        return RedirectResponse("/page4/index.html")
+
+    @app.get("/{file_path:path}", include_in_schema=False)
+    def static_file(file_path: str):
+        target = web_files.get(file_path)
+        if target is None or not target.is_file():
+            raise HTTPException(404)
+        return FileResponse(target)
+
     return app
 
 
