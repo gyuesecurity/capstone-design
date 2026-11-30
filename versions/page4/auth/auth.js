@@ -78,7 +78,7 @@
   }
   function destination() {
     const next = new URLSearchParams(location.search).get("next");
-    return next && /^[a-zA-Z0-9_-]+\.html(?:\?[a-zA-Z0-9_=&%-]*)?$/.test(next) ? next : "Dashboard.html";
+    return next && /^[a-zA-Z0-9_-]+\.html(?:\?[a-zA-Z0-9_=&%-]*)?(?:#[a-zA-Z0-9_%-]+)?$/.test(next) ? next : "Dashboard.html";
   }
   if (login) {
     if (new URLSearchParams(window.location.search).has("signup-demo")) {
@@ -226,11 +226,12 @@
     });
   }
   if (terms) {
-    if (new URLSearchParams(location.search).get("view") === "terms") {
+    const readingTerms = new URLSearchParams(location.search).get("view") === "terms";
+    if (readingTerms) {
       terms.querySelector(".auth-actions").hidden = true;
       const close = document.querySelector(".auth-close");
       close.textContent = "닫기";
-      close.addEventListener("click", event => { event.preventDefault(); window.close(); });
+      close.addEventListener("click", () => window.close());
     }
     const all = document.getElementById("agree-all");
     const items = Array.from(terms.querySelectorAll("input[type=checkbox]")).filter(function (item) { return item !== all; });
@@ -244,6 +245,10 @@
     document.querySelectorAll("[data-terms-toggle]").forEach(function (button) {
       const detail = document.getElementById("term-" + button.dataset.termsToggle);
       button.setAttribute("aria-controls", detail.id);
+      if (readingTerms && location.hash === "#" + detail.id) {
+        detail.hidden = false;
+        button.setAttribute("aria-expanded", "true");
+      }
       button.addEventListener("click", function () {
         detail.hidden = !detail.hidden;
         button.setAttribute("aria-expanded", String(!detail.hidden));

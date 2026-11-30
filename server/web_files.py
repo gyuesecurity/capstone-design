@@ -1,8 +1,10 @@
 """Public URL maps and portable static exports for both web versions."""
 
+from html import escape
 from pathlib import Path
 from shutil import copy2
 from tempfile import TemporaryDirectory
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -50,8 +52,12 @@ def public_files(version: str = "previous") -> dict[str, Path]:
     return files
 
 
-def export_static(version: str = "previous") -> Path:
+def export_static(version: str = "previous", base_path: str | None = None) -> Path:
     files = public_files(version)
+    if base_path is not None:
+        if not base_path.startswith("/") or base_path.startswith("//") or any(c in base_path for c in "\\?#"):
+            raise ValueError("The public base path must be a path on this site, such as / or /page4/")
+        base_path = base_path.rstrip("/") + "/"
     build = ROOT / ".build"
     destination = build / version
     if destination.resolve() != destination:
@@ -63,7 +69,12 @@ def export_static(version: str = "previous") -> Path:
         for url, source in files.items():
             target = staged / url
             target.parent.mkdir(parents=True, exist_ok=True)
-            copy2(source, target)
+            if base_path is not None and source.suffix == ".html":
+                # Set the base before the browser fetches assets for a Pretty URL such as /evidence_file/.
+                head = f'<head>\n<base href="{escape(base_path, quote=True)}">'
+                target.write_bytes(source.read_bytes().replace(b"<head>", head.encode("utf-8"), 1))
+            else:
+                copy2(source, target)
         backup = Path(temp) / "backup"
         if destination.exists():
             destination.rename(backup)
@@ -76,8 +87,29 @@ def export_static(version: str = "previous") -> Path:
     return destination
 
 
+def package_static(directory: Path, archive: Path) -> None:
+    archive = archive.resolve()
+    archive.parent.mkdir(parents=True, exist_ok=True)
+    files = sorted(p for p in directory.rglob("*") if p.is_file() and p != archive)
+    with TemporaryDirectory(dir=archive.parent) as temp:
+        staged = Path(temp) / "site.zip"
+        with ZipFile(staged, "w") as bundle:
+            for source in files:
+                entry = ZipInfo(source.relative_to(directory).as_posix())
+                entry.create_system = 3
+                entry.external_attr = 0o100644 << 16
+                bundle.writestr(entry, source.read_bytes(), compress_type=ZIP_DEFLATED, compresslevel=9)
+        staged.replace(archive)
+
+
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("version", choices=("previous", "page4"), nargs="?", default="previous")
-    print(export_static(parser.parse_args().version))
+    parser.add_argument("--zip", type=Path, help="Also write a deployable ZIP with index.html at its root")
+    parser.add_argument("--base-path", help="Public mount for pretty URLs (defaults to / when creating a ZIP)")
+    args = parser.parse_args()
+    directory = export_static(args.version, args.base_path or ("/" if args.zip else None))
+    if args.zip:
+        package_static(directory, args.zip)
+    print(directory)

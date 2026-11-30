@@ -24,6 +24,15 @@ html {
   background: var(--evidence-surface);
 }
 
+.home-footer-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--evidence-muted);
+  font-size: 13px;
+  text-underline-offset: 3px;
+}
+
 [data-image-card][hidden], [data-image-empty][hidden], [data-image-preview][hidden], [data-image-error][hidden] { display: none !important; }
 .layout-page [data-image-card] img.evidence-image-preview { display: block; width: 100%; height: clamp(220px, 30vw, 380px); object-fit: contain; border-radius: 12px; background: #f6f8fb; }
 [data-image-filename], [data-image-summary], [data-image-meta] { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
@@ -67,7 +76,7 @@ body > div:first-of-type {
 }
 
 [data-navigation-ready="true"]:focus-visible,
-[data-evidence-action="true"]:focus-visible {
+[data-registration-action]:focus-visible {
   outline: 3px solid rgba(46, 99, 232, 0.28) !important;
   outline-offset: 3px !important;
 }

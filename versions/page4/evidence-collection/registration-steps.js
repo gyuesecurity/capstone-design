@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const rawPage = document.documentElement.dataset.pageFile || location.pathname.split("/").pop() || "";
+  const rawPage = document.documentElement.dataset.pageFile;
   const page = rawPage.toLowerCase().replace(/\.html$/, "");
   const fileLabels = {
     evidence_file: "파일 선택",

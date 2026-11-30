@@ -47,11 +47,11 @@ async function checkGeometry(page, label) {
   const browser = await chromium.launch({ channel: process.env.EVIDENCE_BROWSER_CHANNEL || 'msedge', headless: true });
   try {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
-    await context.addInitScript(() => sessionStorage.setItem('evidence-demo-mode', '1'));
     await context.route(/https:\/\/fonts\./, route => route.abort());
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
+    await page.goto(base + 'index_home.html?demo=1');
 
     // Exercise live upload content and long names before checking populated lists.
     await page.goto(base + 'evidence_file.html');

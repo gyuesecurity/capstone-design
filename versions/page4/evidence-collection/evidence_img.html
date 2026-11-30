@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-page-file="evidence_img.html">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -36,18 +36,19 @@
         <section class="reg-panel reg-upload reg-upload-img">
 
           <div data-registration-drop class="reg-drop-surface">
+            <input type="file" data-registration-file accept="image/*" hidden>
             <div data-image-empty class="reg-drop-prompt">
               <img class="reg-icon" src="assets/evidence/image.svg" width="32" height="32" alt="">
               <h2>이미지를 선택하세요</h2>
               <p>이미지를 이곳으로 드래그하거나 파일을 선택하세요.</p>
-              <button type="button" class="reg-button reg-primary" data-registration-primary>이미지 선택</button>
+              <button type="button" class="reg-button reg-primary" data-registration-action="choose">이미지 선택</button>
               <small>JPG · JPEG · PNG · GIF · WEBP · 최대 50 MB</small>
             </div>
             <div data-image-card class="reg-selected" hidden>
               <img class="reg-preview" data-image-preview alt="선택한 이미지 미리보기" hidden>
               <div class="reg-selection-info">
                 <div><strong data-image-filename></strong><small data-image-summary></small></div>
-                <div class="reg-selection-actions"><button type="button" class="reg-button reg-small">이미지 변경</button><button type="button" class="reg-button reg-small">삭제</button></div>
+                <div class="reg-selection-actions"><button type="button" class="reg-button reg-small" data-registration-action="choose">이미지 변경</button><button type="button" class="reg-button reg-small" data-registration-action="clear">삭제</button></div>
               </div>
             </div>
           </div>
@@ -87,7 +88,7 @@
       <footer class="reg-actions">
         <a class="reg-button" href="chose_evidence.html" data-navigation-ready="true" title="취소">취소</a>
         <div><small>이미지와 메타데이터를 확인한 후 등록하세요.</small>
-        <button type="button" class="reg-button reg-primary" data-registration-primary data-image-submit disabled>이미지 증거 등록</button></div>
+        <button type="button" class="reg-button reg-primary" data-image-submit disabled data-registration-action="submit">이미지 증거 등록</button></div>
       </footer>
     </main>
   </div>

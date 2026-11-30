@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-page-file="evidence_video.html">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -37,11 +37,12 @@
         <section class="reg-panel reg-upload reg-upload-video">
           <div class="reg-panel-title"><h2>영상·음성 미리보기</h2></div>
           <div data-registration-drop class="reg-drop-surface">
+            <input type="file" data-registration-file accept="video/*,audio/*,.mp4,.mov,.webm,.mp3,.wav,.m4a" hidden>
             <div data-media-empty class="reg-drop-prompt">
               <img class="reg-icon" src="assets/evidence/media.svg" width="32" height="32" alt="">
               <h3>영상 또는 음성 파일을 선택하세요</h3>
               <p>파일을 이곳으로 드래그하거나 파일을 선택하세요.</p>
-              <button type="button" class="reg-button reg-primary" data-registration-primary>파일 선택</button>
+              <button type="button" class="reg-button reg-primary" data-registration-action="choose">파일 선택</button>
               <small>MP4 · MOV · WEBM · MP3 · WAV · M4A · 최대 250 MB</small>
             </div>
             <div data-media-card class="reg-selected" hidden>
@@ -49,7 +50,7 @@
               <audio data-media-audio controls preload="metadata" hidden></audio>
               <div class="reg-selection-info">
                 <div><strong data-media-filename></strong><small data-media-summary></small></div>
-                <div class="reg-selection-actions"><button type="button" class="reg-button reg-small">파일 변경</button><button type="button" class="reg-button reg-small">삭제</button></div>
+                <div class="reg-selection-actions"><button type="button" class="reg-button reg-small" data-registration-action="choose">파일 변경</button><button type="button" class="reg-button reg-small" data-registration-action="clear">삭제</button></div>
               </div>
             </div>
           </div>
@@ -88,7 +89,7 @@
       <footer class="reg-actions">
         <a class="reg-button" href="chose_evidence.html" data-navigation-ready="true" title="취소">취소</a>
         <div>
-        <button type="button" class="reg-button reg-primary" data-registration-primary data-media-submit disabled>영상·음성 증거 등록</button></div>
+        <button type="button" class="reg-button reg-primary" data-media-submit disabled data-registration-action="submit">영상·음성 증거 등록</button></div>
       </footer>
     </main>
   </div>

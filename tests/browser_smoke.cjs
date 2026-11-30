@@ -87,6 +87,13 @@ async function runSmoke(browser) {
   if (new URL(base).pathname.startsWith('/page4/')) {
     await page.goto(new URL('/evidence.html?id=' + encodeURIComponent(evidenceId), base).href);
     await page.getByRole('dialog').filter({ hasText: 'actual.txt' }).waitFor();
+    // An older backend can serve evidence before it has the folder API.
+    await page.route('**/api/library', route => route.fulfill({ status: 404, json: { detail: 'Not Found' } }));
+    await page.goto(base + 'evidence.html');
+    await page.locator('[data-folder-feedback]').filter({ hasText: '지원하지 않습니다' }).waitFor();
+    await page.locator('.evidence-local-detail').click();
+    await page.getByRole('dialog').filter({ hasText: 'actual.txt' }).waitFor();
+    await page.unroute('**/api/library');
   }
 
   await page.goto(base + 'evidence.html');
@@ -274,6 +281,40 @@ async function runSmoke(browser) {
   await page.goto(base + 'report_detail.html?report=' + encodeURIComponent(secondId));
   await checkAuthor(updatedName);
   assert.equal(await reportId.innerText(), secondId);
+  if (new URL(base).pathname.startsWith('/page4/')) {
+    await page.route('https://example.org/**', route => route.fulfill({ contentType: 'text/html', body: 'Preview' }));
+    const submit = page.getByRole('button', { name: 'URL 증거 등록', exact: true });
+    const address = page.locator('#registration-url');
+    await page.goto(base + 'evidence_url.html');
+    await page.route('**/api/evidence', route => route.fulfill({ status: 422, json: { detail: '입력값 오류' } }), { times: 1 });
+    await address.fill('https://example.org/first');
+    await submit.click();
+    const retry = page.getByRole('button', { name: '등록 다시 시도' });
+    await retry.waitFor();
+    await address.fill('ftp://example.org/invalid');
+    await retry.click();
+    assert.equal(await address.evaluate(input => input.validity.valid), false);
+    await address.fill('https://example.org/revised');
+    await page.locator('#registration-purpose').fill('수정 후 다시 등록');
+    await retry.click();
+    await page.locator('.completion-intro[data-state="success"]').waitFor();
+    const urlId = new URL(page.url()).searchParams.get('id');
+    const contents = await page.evaluate(async id => JSON.parse(await (await window.EvidenceApi.download(id)).text()), urlId);
+    assert.equal(contents.url, 'https://example.org/revised');
+    assert.equal(contents.purpose, '수정 후 다시 등록');
+
+    await page.goto(base + 'evidence_url.html');
+    await page.route('**/api/evidence', route => route.fulfill({ status: 503, json: {} }), { times: 1 });
+    await address.fill('https://example.org/uncertain');
+    await submit.click();
+    await page.getByRole('button', { name: '등록 결과 확인' }).waitFor();
+    await page.getByRole('button', { name: '주소 확인' }).click();
+    assert.ok(await submit.isDisabled());
+    await address.fill('https://example.org/different');
+    await page.getByRole('button', { name: '주소 확인' }).click();
+    await submit.click();
+    await page.locator('.completion-intro[data-state="success"]').waitFor();
+  }
   assert.deepEqual(errors, []);
   console.log('PASS: signup, upload, verification, dashboard, report, profile, activity, logout, static demo entry');
 }

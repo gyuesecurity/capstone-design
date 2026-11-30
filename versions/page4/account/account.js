@@ -21,8 +21,10 @@
   async function request(path, options = {}) {
     if (!await enabled()) throw new Error("계정 정보를 보려면 서버에서 로그인해 주세요.");
     const token = sessionStorage.getItem(tokenKey);
+    const pageFile = document.documentElement.dataset.pageFile;
+    const loginUrl = `login.html?next=${encodeURIComponent(pageFile + location.search + location.hash)}`;
     if (!token) {
-      location.href = `login.html?next=${encodeURIComponent(location.pathname.split("/").pop())}`;
+      location.href = loginUrl;
       throw new Error("로그인이 필요합니다.");
     }
     let response;
@@ -34,7 +36,7 @@
     } catch (_) { throw new Error("서버에 연결할 수 없습니다. 연결을 확인한 뒤 다시 시도해 주세요."); }
     if (response.status === 401) {
       sessionStorage.removeItem(tokenKey);
-      location.href = `login.html?next=${encodeURIComponent(location.pathname.split("/").pop())}`;
+      location.href = loginUrl;
       throw new Error("로그인이 만료되었습니다.");
     }
     if (!response.ok) {

@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const currentPage = (window.location.pathname.split("/").pop() || "index.html").toLowerCase();
+  const currentPage = document.documentElement.dataset.pageFile.toLowerCase();
   if (currentPage === "index_home.html" && new URLSearchParams(location.search).get("demo") === "1") {
     sessionStorage.removeItem("evidence-auth-token");
     sessionStorage.setItem("evidence-demo-mode", "1");

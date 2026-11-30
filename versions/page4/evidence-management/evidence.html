@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-page-file="evidence.html">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport"
@@ -35,9 +35,9 @@
     </header>
     <section id="folders" class="library-folders" aria-labelledby="folder-heading">
       <div><h2 id="folder-heading">증거 폴더</h2><p>파일마다 폴더를 지정하거나 별표로 즐겨찾기에 추가하세요.</p></div>
-      <form data-folder-create><input aria-label="새 폴더 이름" maxlength="60" placeholder="새 폴더 이름" required><button type="submit">폴더 만들기</button></form>
-      <div class="folder-controls"><label>폴더 <select data-folder-filter><option value="">전체 폴더</option><option value="-">미분류</option></select></label>
-        <button type="button" data-star-filter aria-pressed="false">☆ 즐겨찾기만 보기</button></div>
+      <form data-folder-create><input aria-label="새 폴더 이름" maxlength="60" placeholder="새 폴더 이름" required disabled><button type="submit" disabled>폴더 만들기</button></form>
+      <div class="folder-controls"><label>폴더 <select data-folder-filter disabled><option value="">전체 폴더</option><option value="-">미분류</option></select></label>
+        <button type="button" data-star-filter aria-pressed="false" disabled>☆ 즐겨찾기만 보기</button></div>
       <p role="status" data-folder-feedback></p>
     </section>
     <div class="evidence-library-filters" role="search" aria-label="증거 검색">

@@ -1,7 +1,5 @@
 (function () {
   'use strict';
-  if (location.pathname.split('/').pop().toLowerCase() !== 'dashboard.html') return;
-
   const labels = { NOT_VERIFIED: '미검증', MATCH: '일치', MISMATCH: '불일치', UNAVAILABLE: '검증 불가' };
   const activityList = document.querySelector('[data-dashboard-activities]');
   const recentHeader = document.querySelector('[data-dashboard-recent-header]');

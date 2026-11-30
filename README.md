@@ -90,7 +90,8 @@ erDiagram
 
 ## 테스트와 시연
 
-- [Netlify 배포용 ZIP](deploy/netlify-demo.zip)을 내려받아 배포하면 브라우저 저장소를 쓰는 프런트엔드 시연본을 열 수 있습니다.
+- 변경된 Page 4는 배포용 ZIP을 풀어 Netlify에 올린 뒤 첫 화면의 **로그인 없이 시연하기**로 시작하세요. [Page 4 배포용 ZIP](versions/page4/deploy/page4-netlify.zip) · [배포 안내](versions/page4/README.md)
+- 기존 디자인의 브라우저 시연본도 별도로 받을 수 있습니다. [기존 버전 ZIP](deploy/netlify-demo.zip)
 - [무결성 시연 폴더](demo/integrity)에서 `검증_시연.html`을 브라우저로 열고 가상 거래기록의 원본과 수정본을 번갈아 검증하면 SHA-256 일치·불일치 결과를 비교할 수 있습니다.
 
 ```powershell

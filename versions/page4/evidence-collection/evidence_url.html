@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-page-file="evidence_url.html">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -36,7 +36,7 @@
         <div class="reg-panel-title"><h2>수집할 웹페이지 URL</h2></div>
         <div><label class="reg-sr" for="registration-url">웹페이지 URL</label>
           <input type="url" id="registration-url" data-evidence-field="url" name="url" maxlength="4096" placeholder="https://example.com/notice/2026-1106" autocomplete="url" required>
-          <button type="button" class="reg-button reg-primary" data-registration-primary>주소 확인</button></div>
+          <button type="button" class="reg-button reg-primary" data-registration-action="preview">주소 확인</button></div>
       </section>
       <section class="reg-panel reg-web-preview">
         <div class="reg-panel-title"><h2>웹페이지 미리보기</h2><a data-url-open hidden target="_blank" rel="noopener noreferrer">원본 새 탭에서 열기 ↗</a></div>
@@ -63,7 +63,7 @@
       <footer class="reg-actions">
         <a class="reg-button" href="chose_evidence.html" data-navigation-ready="true" title="취소">취소</a>
         <div>
-        <button type="button" class="reg-button reg-primary" data-registration-primary>URL 증거 등록</button></div>
+        <button type="button" class="reg-button reg-primary" data-registration-action="submit">URL 증거 등록</button></div>
       </footer>
     </main>
   </div>
