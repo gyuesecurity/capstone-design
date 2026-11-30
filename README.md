@@ -15,7 +15,7 @@ Page 4는 CredOc 로고와 남색 메뉴를 적용한 웹 버전입니다. 두 �
 
 1. `d_soyeon` 브랜치의 ZIP 파일을 내려받아 압축을 풉니다. [브랜치 ZIP 다운로드](https://github.com/gyuesecurity/capstone-design/archive/refs/heads/d_soyeon.zip)
 2. 처음 실행할 때는 Python 3.11 이상을 설치하고, 압축을 푼 폴더 안에서 `start-server.cmd`가 있는 폴더를 엽니다. 그 폴더에서 터미널을 열고 `python -m pip install -r requirements.txt`를 실행합니다.
-3. `start-server.cmd`를 더블 클릭한 뒤 브라우저로 접속합니다. 사용하는 동안 서버 창을 열어 두세요. [로컬 사이트 열기](http://127.0.0.1:8000/)
+3. `start-server.cmd`를 더블 클릭하고 실행 창에 표시되는 Page 4 주소를 브라우저에서 여세요. 사용하는 동안 서버 창을 열어 두세요. [수정된 Page 4 열기](http://127.0.0.1:8000/page4/)
 
 다음부터는 3번만 진행하면 됩니다. 각자 등록한 증거는 실행한 사람의 PC에 저장됩니다.
 
@@ -31,7 +31,7 @@ Page 4는 CredOc 로고와 남색 메뉴를 적용한 웹 버전입니다. 두 �
 python -m uvicorn server.main:app --host 127.0.0.1 --port 8000
 ```
 
-브라우저에서 `http://127.0.0.1:8000/`을 엽니다. 화면 주소는 기존과 같습니다. 외부 공개 시에는 HTTPS, 백업, 운영용 메일 인증과 배포 설정이 필요합니다. `EVIDENCE_DATA_DIR` 환경 변수로 데이터 폴더를 바꿀 수 있습니다. `data/`는 Git에서 제외됩니다.
+브라우저에서 `http://127.0.0.1:8000/page4/`를 엽니다. 기존 버전은 `http://127.0.0.1:8000/`에서 이용할 수 있습니다. 외부 공개 시에는 HTTPS, 백업, 운영용 메일 인증과 배포 설정이 필요합니다. `EVIDENCE_DATA_DIR` 환경 변수로 데이터 폴더를 바꿀 수 있습니다. `data/`는 Git에서 제외됩니다.
 
 정적 시연은 프로젝트 루트에서 다음 두 명령을 차례로 실행하고 로그인 화면의 시연 링크로 들어갑니다. 증거는 브라우저의 IndexedDB에 저장됩니다. GitHub Pages 등 정적 호스팅에 올릴 때는 생성된 `.build/previous/` 폴더의 내용을 사용합니다.
 
