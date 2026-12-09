@@ -61,7 +61,7 @@ from ..stored_evidence import (
     evidence_aad_v1,
     verified_plaintext,
 )
-from ..upload_checks import SNIFF_SIZE, file_signature_matches
+from ..upload_checks import SNIFF_SIZE, file_signature_matches, trusted_mime_type
 
 router = APIRouter()
 
@@ -146,7 +146,7 @@ async def upload_evidence(
                     encryption_nonce, encryption_tag, encryption_aad_version
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                                (evidence_id, user["id"], display_name, filename, stored_name,
-                                extension[1:].upper(), file.content_type or "application/octet-stream", size,
+                                extension[1:].upper(), trusted_mime_type(extension), size,
                                 kind, source, description, memo, now, digest.hexdigest(), "NOT_VERIFIED",
                                 user["name"], result.stored_size, encryption.algorithm, encryption.key_version,
                                 encryption.salt, encryption.nonce, encryption.tag, encryption.aad_version))

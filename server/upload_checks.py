@@ -19,6 +19,39 @@ from typing import BinaryIO
 
 SNIFF_SIZE = 8192  # 형식 확인에 읽는 앞부분 크기 (B 코드와 같은 값)
 
+# 브라우저가 보내는 Content-Type은 사용자가 바꿀 수 있으므로 저장 메타데이터의
+# 기준으로 쓰지 않습니다. 파일 확장자와 실제 시그니처를 확인한 뒤 아래 값으로
+# 정규화합니다. 특히 D 마스킹 v1이 받는 PNG/JPEG/WEBP MIME을 한 가지 값으로 고정합니다.
+TRUSTED_MIME_BY_EXTENSION = {
+    ".pdf": "application/pdf",
+    ".doc": "application/msword",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".xls": "application/vnd.ms-excel",
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".zip": "application/zip",
+    ".txt": "text/plain",
+    ".csv": "text/csv",
+    ".html": "text/html",
+    ".htm": "text/html",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+    ".mp4": "video/mp4",
+    ".mov": "video/quicktime",
+    ".webm": "video/webm",
+    ".mp3": "audio/mpeg",
+    ".wav": "audio/wav",
+    ".m4a": "audio/mp4",
+}
+
+MASKING_EXTENSION_BY_MIME = {
+    "image/png": ".png",
+    "image/jpeg": ".jpg",
+    "image/webp": ".webp",
+}
+
 
 def _text_header_ok(header: bytes, truncated: bool) -> bool:
     """텍스트 파일 앞부분: NUL 없음 + UTF-8 또는 CP949로 읽힘. 잘라 낸 앞부분이면 끝의 덜 끝난 글자는 허용"""
@@ -77,3 +110,29 @@ def file_signature_matches(extension: str, header: bytes, file_object: BinaryIO,
     if extension in {".txt", ".csv", ".html", ".htm"}:
         return _text_header_ok(header, truncated)
     return False
+
+
+def trusted_mime_type(extension: str) -> str:
+    """검증을 통과한 확장자의 서버 기준 MIME. 허용 목록 밖이면 octet-stream."""
+    return TRUSTED_MIME_BY_EXTENSION.get(extension.lower(), "application/octet-stream")
+
+
+def masking_input_signature_matches(mime: str, data: bytes | bytearray | memoryview) -> bool:
+    """MaskDetectBundle/MaskApplyBundle v1에 넣기 전 MIME과 이미지 시그니처를 확인합니다.
+
+    이 함수는 이미지 디코더를 대신하지 않습니다. C가 권한 확인·복호화·SHA-256
+    확인을 끝낸 바이트가 D 이미지 처리 코드에 들어가기 전에, 지원하지 않는 형식과
+    MIME 위장을 빠르게 거르는 B 경계 검사입니다.
+    """
+    extension = MASKING_EXTENSION_BY_MIME.get(mime)
+    if extension is None or not isinstance(data, (bytes, bytearray, memoryview)):
+        return False
+    value = bytes(data)
+    if not value:
+        return False
+    return file_signature_matches(
+        extension,
+        value[:SNIFF_SIZE],
+        None,
+        truncated=len(value) > SNIFF_SIZE,
+    )

@@ -21,7 +21,12 @@ from pathlib import Path
 import httpx
 
 from server import db, login_limits, main
-from server.upload_checks import SNIFF_SIZE, file_signature_matches
+from server.upload_checks import (
+    SNIFF_SIZE,
+    file_signature_matches,
+    masking_input_signature_matches,
+    trusted_mime_type,
+)
 
 TEST_PASSWORD = "Strong!123"  # 테스트 전용 값
 
@@ -169,6 +174,31 @@ class SecurityTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(file_signature_matches(".txt", b"abc\xff\xfe\xfd" + b"a" * 100, None, truncated=True))
         self.assertFalse(file_signature_matches(".txt", b"abc\x00def", None, truncated=False))
         self.assertFalse(file_signature_matches(".exe", b"MZ", None))
+
+    def test_masking_input_accepts_only_v1_image_mime_and_signature(self):
+        png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 20
+        jpeg = b"\xff\xd8\xff" + b"\x00" * 20
+        webp = b"RIFF" + b"\x00" * 4 + b"WEBP" + b"\x00" * 20
+
+        self.assertTrue(masking_input_signature_matches("image/png", png))
+        self.assertTrue(masking_input_signature_matches("image/jpeg", jpeg))
+        self.assertTrue(masking_input_signature_matches("image/webp", webp))
+        self.assertFalse(masking_input_signature_matches("image/jpeg", png))
+        self.assertFalse(masking_input_signature_matches("image/gif", b"GIF89a"))
+        self.assertFalse(masking_input_signature_matches("image/png", b"MZ executable"))
+        self.assertFalse(masking_input_signature_matches("image/png", b""))
+
+    async def test_upload_uses_server_verified_mime(self):
+        png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 20
+        response = await self.client.post(
+            "/api/evidence",
+            headers=self.headers,
+            files={"file": ("사진.png", png, "image/jpeg")},
+        )
+        self.assertEqual(response.status_code, 201, response.text)
+        self.assertEqual(response.json()["mime"], "image/png")
+        self.assertEqual(trusted_mime_type(".jpeg"), "image/jpeg")
+        self.assertEqual(trusted_mime_type(".unknown"), "application/octet-stream")
 
     # ---------------------------------------------------------------- 4) 보안 응답 헤더
 
