@@ -1,4 +1,8 @@
-# 변경된 디자인은 버전/페이지4에 있음!!!
+# CredOc 프런트엔드
+
+**현재 웹 플랫폼은 Page 5로 바뀌었습니다.** 증거 폴더 관리, 유형별 등록과 관리 이력을 포함하는 PDF 보고서를 사용할 수 있습니다. [Page 5 실행 안내](https://github.com/gyuesecurity/capstone-design/tree/page5#readme) · [Page 5 ZIP 다운로드](https://github.com/gyuesecurity/capstone-design/archive/refs/heads/page5.zip)
+
+아래 실행 방법은 `d_soyeon` 브랜치에 보관한 Page 4 기준입니다.
 
 ## 웹 화면 버전
 
