@@ -1,13 +1,20 @@
-# 변경된 디자인은 버전/페이지4에 있음!!!
+# CredOc · Page 5
+
+**현재 웹 버전은 Page 5입니다.** 처음 실행하려면 [Page 5 ZIP](https://github.com/gyuesecurity/capstone-design/archive/refs/heads/page5.zip)을 새 폴더에 풀고, 아래 Windows 실행 방법을 따라 [Page 5](http://127.0.0.1:8000/page5/)를 여세요. [Figma Page 5 시안](https://www.figma.com/design/KTur9ZdEVI0DtyJmqPagru/?node-id=415-464)
 
 ## 웹 화면 버전
 
-| 버전 | 저장 위치 | 서버 실행 후 열기 |
+| 버전 | 소스 | 로컬 서버 화면 |
 | --- | --- | --- |
-| 기존 버전 | [기능별 화면과 소스](versions/previous/) | [기존 화면](http://127.0.0.1:8000/) |
-| Page 4 디자인 적용본 | [기능별 화면과 실행 안내](versions/page4/) | [Page 4 화면](http://127.0.0.1:8000/page4/) |
+| **Page 5 (현재)** | [Page 5 화면](versions/page5/) | [Page 5 열기](http://127.0.0.1:8000/page5/) |
+| Page 4 | [Page 4 화면](versions/page4/) | [Page 4 열기](http://127.0.0.1:8000/page4/) |
+| 초기 버전 | [초기 화면](versions/previous/) | [초기 버전 열기](http://127.0.0.1:8000/index.html) |
 
-Page 4는 CredOc 로고와 남색 메뉴를 적용한 웹 버전입니다. 두 버전은 같은 계정과 증거 데이터를 사용합니다.
+### Page 5에서 달라진 점
+
+- **증거 관리**에서 폴더를 만들고 삭제할 수 있습니다. 폴더 삭제 시 ‘증거 함께 삭제’를 선택할 수 있고, 전체 증거·즐겨찾기·폴더에서도 선택한 증거만 삭제할 수 있습니다.
+- **파일 증거**는 문서와 ZIP을 받습니다. 사진과 영상·음성은 전용 화면에서 등록하며, 브라우저가 지원하는 형식은 미리볼 수 있습니다. URL 화면에서는 주소와 미리보기를 확인할 수 있고, 웹페이지 원본 수집·저장은 준비 중입니다.
+- **보고서**에서 Chain of Custody를 선택하면 증거 관리 이력이 요약과 PDF에 포함됩니다. 생성한 보고서의 상세 화면에서 이력도 확인할 수 있습니다.
 
 디지털 증거 파일을 등록하고 SHA-256으로 원본 일치 여부를 재검증하는 캡스톤 프로젝트입니다. 소유자는 증거 상세의 **공유 관리**에서 가입한 이메일로 조회를 허용하고, 원본 다운로드와 검증 권한을 각각 부여하거나 회수할 수 있습니다. 증거 관리, 검증, 보고서·패키지, 감사 기록과 Chain of Custody는 같은 서버 데이터베이스를 사용합니다.
 
@@ -18,27 +25,29 @@ Page 4는 CredOc 로고와 남색 메뉴를 적용한 웹 버전입니다. 두 �
 - 암호화 파일 저장: `data/files/`, 메타데이터와 이력: `data/evidence.sqlite3`
 - 암호화 키: Docker secret 또는 저장소 밖의 키링 파일로 주입 (명시적 로컬 개발 모드에서만 `data/keys/` 사용)
 
-이미 실행 환경이 준비된 PC에서는 `start-server.cmd`를 더블 클릭하면 됩니다. 이 실행 파일은 프로젝트의 `.deps` 라이브러리가 있으면 우선 사용합니다. 사이트를 사용하는 동안 서버 창을 열어 두세요.
+### Windows 로컬 실행
 
-`start-server.cmd`는 암호화 키도 준비합니다. 키 설정(`EVIDENCE_MASTER_KEYS_FILE` 등)이 없으면 처음 실행할 때 `scripts/generate_demo_key.py`로 이 PC 전용 시연 키링 `secrets/evidence-master-keys.json`을 한 번 만들고, 다음부터는 같은 파일을 씁니다. 이 파일은 데이터 폴더 밖에 있고 Git에 올라가지 않습니다. **지우면 그 키로 저장한 증거를 열 수 없으므로** `secrets/` 폴더는 따로 백업하세요. 처음 설치하는 경우에는 아래 명령을 사용합니다.
+Python 3.11 이상을 설치하고, 압축을 푼 프로젝트 폴더에서 다음 명령을 실행합니다.
 
 ```powershell
-cd D:\CDamerica\capstone-design
 python -m pip install -r requirements.txt
-$env:EVIDENCE_ALLOW_DEV_KEY_GENERATION = "true" # 로컬 개발에서만 사용
-python -m uvicorn server.main:app --host 127.0.0.1 --port 8000
+.\start-server.cmd
 ```
 
-브라우저에서 `http://127.0.0.1:8000/`(기존 버전) 또는 `http://127.0.0.1:8000/page4/`(Page 4)를 엽니다. 서버 하나가 두 버전의 화면 파일과 `/api/*`를 같은 주소로 제공합니다. 기존 버전 화면은 `versions/previous/<기능>/` 폴더에 있고 주소는 예전과 같습니다(`/index.html`, `/evidence.html` 등). Page 4 화면은 `versions/page4/<기능>/`에 있고 주소 앞에 `/page4/`가 붙습니다. 주소와 파일의 대응은 [`server/web_files.py`](server/web_files.py)가 정합니다. 화면 파일 내용을 고치면 새로고침으로 바로 반영되고, 새 파일을 추가했을 때는 서버를 다시 켭니다.
+다음부터는 `start-server.cmd`를 더블 클릭하고 [Page 5](http://127.0.0.1:8000/page5/)를 여세요. 사이트를 사용하는 동안 서버 창을 열어 두세요. 로그인 모드의 PDF 생성과 미리보기에는 [Pango 설치](d_package/README.md)가 필요합니다.
 
-정적 시연은 다음 두 명령을 차례로 실행하고 로그인 화면의 시연 링크로 들어갑니다. 증거는 브라우저의 IndexedDB에 저장되고 서버 API는 쓰지 않습니다. GitHub Pages 등 정적 호스팅에 올릴 때는 생성된 `.build/previous/` 폴더의 내용을 사용합니다.
+실행 파일은 프로젝트의 `.deps`가 있으면 우선 사용합니다. 별도 키 설정이 없으면 첫 실행 시 `secrets/evidence-master-keys.json`에 이 PC 전용 시연 키링을 만듭니다. 이 키링은 저장된 증거를 다시 열 때 필요하므로 데이터와 별도로 백업하세요.
+
+Page 5는 `versions/page5/`의 화면과 `versions/page4/`의 공통 화면을 함께 사용합니다. 서버는 세 버전과 `/api/*`를 같은 주소에서 제공합니다. URL과 소스 파일의 대응은 [화면 경로 설정](server/web_files.py)에서 확인할 수 있습니다.
+
+### 브라우저 정적 시연
+
+프로젝트 폴더에서 다음 명령을 실행한 뒤 [Page 5 시연 화면](http://127.0.0.1:8080/page5/index_home.html?demo=1)을 여세요. 이 모드에서 등록한 증거는 해당 브라우저의 IndexedDB에 저장됩니다.
 
 ```powershell
-python -m server.web_files            # Page 4는 python -m server.web_files page4 → .build/page4/
-python -m http.server 8000 --directory .build/previous
+python -m server.web_files page5
+python -m http.server 8080 --bind 127.0.0.1 --directory .build
 ```
-
-`scripts/dev_proxy.py`(개발용 프록시)는 서버와 화면을 다른 곳에서 띄울 때만 씁니다. 새 폴더 구조에서는 `--frontend .build/previous`로 지정합니다. 외부 공개 시에는 HTTPS를 처리하는 운영용 리버스 프록시가 필요합니다. `EVIDENCE_DATA_DIR` 환경 변수로 데이터 폴더를 바꿀 수 있으며 `data/`는 Git에서 제외됩니다.
 
 ## 주요 기능
 
@@ -121,10 +130,12 @@ docker compose up --build
 | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout` | 계정과 세션 |
 | `PUT /api/auth/password`, `GET /api/me`, `PUT /api/me` | 비밀번호 변경, 내 계정 조회·이름 수정 |
 | `POST /api/evidence`, `GET /api/evidence` | 파일 등록, 내 증거 목록 |
+| `POST /api/evidence/remove` | 선택한 내 증거를 목록에서 삭제 |
 | `GET /api/evidence/{id}`, `GET /api/evidence/{id}/download` | 상세, 원본 다운로드 |
 | `POST /api/evidence/{id}/verify`, `GET /api/audit` | 재검증, 작업 이력 |
 | `GET /api/evidence/{id}/custody`, `GET /api/evidence/{id}/custody/verify` | 관리 이력 조회·사슬 검사 |
 | `GET/PUT /api/evidence/{id}/shares`, `DELETE /api/evidence/{id}/shares/{userId}` | 공유 현황, 권한 부여·수정, 회수 |
+| `POST /api/reports/preview` | 선택한 증거와 포함 항목으로 PDF 미리보기 |
 | `POST/GET /api/reports`, `GET /api/reports/{id}`, `GET /api/reports/{id}/download` | 보고서 생성·목록·상세·PDF 다운로드 |
 | `POST/GET /api/packages`, `GET /api/packages/{id}`, `GET /api/packages/{id}/download` | 증거 패키지 생성·목록·상세·ZIP 다운로드 |
 
@@ -154,7 +165,7 @@ erDiagram
 
 ## 테스트와 시연
 
-- [Netlify 배포용 ZIP](deploy/netlify-demo.zip)을 내려받아 배포하면 브라우저 저장소를 쓰는 프런트엔드 시연본을 열 수 있습니다.
+- [초기 버전 Netlify 배포용 ZIP](deploy/netlify-demo.zip)을 내려받아 배포하면 브라우저 저장소를 쓰는 프런트엔드 시연본을 열 수 있습니다.
 - [무결성 시연 폴더](demo/integrity)에서 `검증_시연.html`을 브라우저로 열고 가상 거래기록의 원본과 수정본을 번갈아 검증하면 SHA-256 일치·불일치 결과를 비교할 수 있습니다.
 
 ```powershell

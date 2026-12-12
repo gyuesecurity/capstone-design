@@ -30,7 +30,7 @@ from d_package.pdf_renderer import PdfRenderError, ReportBundleError, render_rep
 from .access import viewable_evidence
 from .audit import append_audit
 from .config import STATUS_LABELS
-from .custody import append_event
+from .custody import append_event, event_dict, load_events
 from .db import Storage, write_transaction
 from .security import utc_now
 
@@ -213,21 +213,54 @@ def _discard_report_file(storage: Storage, key: str) -> None:
 
 # ---------------------------------------------------------------- R1
 
+_EVENT_LABELS = {
+    "EVIDENCE_REGISTERED": "증거 등록", "EVIDENCE_DOWNLOADED": "파일 다운로드",
+    "INTEGRITY_VERIFIED": "무결성 검증", "PERMISSION_GRANTED": "공유 권한 부여",
+    "PERMISSION_REVOKED": "공유 권한 회수", "ACCESS_DENIED": "접근 거부",
+    "REPORT_INCLUDED": "보고서 포함", "PACKAGE_EXPORTED": "패키지 반출",
+    "PACKAGE_DOWNLOADED": "패키지 다운로드", "LEGACY_IMPORTED": "기존 증거 이전",
+    "EVIDENCE_REMOVED": "증거 목록에서 삭제",
+}
+
+
+def render_snapshot(storage, user, report_id, created_at, title, project, description, selected, options, *, preview=False):
+    with closing(storage.connect()) as connection:
+        connection.execute("BEGIN")
+        items = read_items(connection, user, selected)
+        history = {}
+        if "custody" in options:
+            for item in items:
+                evidence_id = item["row"]["id"]
+                events = (event_dict(row) for row in load_events(connection, evidence_id))
+                history[evidence_id] = [
+                    {"action": _EVENT_LABELS.get(event["eventType"], event["eventType"]),
+                     "time": kst(event["eventTime"]), "actor": event["actor"]["name"],
+                     "result": "성공" if event["result"] == "SUCCESS" else "실패"} for event in events
+                ]
+    bundle = build_bundle(report_id, created_at, user["name"], title, project, description, options, items)
+    try:
+        pdf = render_report_pdf(bundle, custody_events=history, preview=preview)
+    except ReportBundleError as error:
+        raise HTTPException(500, "보고서 데이터 형식 오류로 PDF를 만들지 못했습니다.") from error
+    except PdfRenderError as error:
+        raise HTTPException(500, "PDF 생성기를 사용할 수 없어 보고서를 만들지 못했습니다.") from error
+    return items, pdf
+
+
+def preview_report(storage, user, title, project, description, selected, options):
+    title, project, description, options = validate_request(title, project, description, selected, options)
+    _, pdf = render_snapshot(storage, user, f"RPT-{uuid.uuid4().hex}", utc_now(), title, project, description,
+                             selected, options, preview=True)
+    return pdf
+
+
 def create_report(storage: Storage, user, title: str, project: str, description: str,
                   selected: list[str], options: list[str]) -> dict:
     title, project, description, options = validate_request(title, project, description, selected, options)
     report_id = f"RPT-{uuid.uuid4().hex}"
     for _attempt in range(MAX_ATTEMPTS):
         created_at = utc_now()  # 설계 문서 6장: 마지막 성공 시도의 읽기 시작 시각
-        with closing(storage.connect()) as connection:
-            items = read_items(connection, user, selected)
-        bundle = build_bundle(report_id, created_at, user["name"], title, project, description, options, items)
-        try:
-            pdf = render_report_pdf(bundle)
-        except ReportBundleError as error:  # 백엔드가 만든 묶음이 명세와 다름 = C의 버그
-            raise HTTPException(500, "보고서 데이터 형식 오류로 PDF를 만들지 못했습니다.") from error
-        except PdfRenderError as error:     # PDF 도구(WeasyPrint·Pango) 문제
-            raise HTTPException(500, "PDF 생성기를 사용할 수 없어 보고서를 만들지 못했습니다.") from error
+        items, pdf = render_snapshot(storage, user, report_id, created_at, title, project, description, selected, options)
         try:
             check_report_pdf(pdf, report_id)
         except Exception as error:

@@ -1,0 +1,28 @@
+.page5-dashboard { --page4-navy: #1d2e3c; --page4-canvas: #f0f1ee; --page4-line: #d7ddda; }
+.layout-page.page5-dashboard .dashboard-content { --dashboard-gap: 24px; padding-block-start: 36px !important; }
+.page5-dashboard .dashboard-intro { min-height: 0; padding-bottom: 0; border: 0; }
+.page5-dashboard .dashboard-intro h1 { font-size: clamp(24px, 2.1vw, 28px); }
+.page5-dashboard .dashboard-intro-copy p { margin-top: 4px; font-size: 13px; }
+.page5-dashboard .dashboard-register { border-radius: 8px; min-width: 121px; min-height: 48px; }
+.page5-dashboard .dashboard-content .dashboard-stats { gap: 16px !important; }
+.page5-dashboard :is(.dashboard-stat, .dashboard-panel, .dashboard-recent) { border-radius: 13px; }
+.page5-dashboard .dashboard-content .dashboard-stat { min-height: 168px; gap: 12px; }
+.page5-dashboard .dashboard-content .dashboard-stat-heading { display: flex; flex-direction: row; justify-content: flex-start; align-items: center; gap: 10px; }
+.page5-dashboard .dashboard-stat-value strong { font-size: clamp(28px, 2.65vw, 38px); font-weight: 550; }
+.page5-dashboard .dashboard-panel-heading h2 { font-size: 19px; }
+.page5-dashboard .dashboard-panel-heading { padding-block: 16px; }
+.page5-dashboard .dashboard-content .dashboard-activity-symbol {
+  display: grid; width: 32px; height: 32px; border-radius: 50%; color: #314654; background: #edf0ef;
+}
+.page5-dashboard .dashboard-activity-symbol[data-kind="MATCH"] { background: #e4edeb; }
+.page5-dashboard .dashboard-recent-name { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 1px 12px; align-items: center; }
+.page5-dashboard .dashboard-recent-name img { grid-column: 1; grid-row: 1 / span 2; width: 24px; height: 24px; justify-self: center; }
+.page5-dashboard .dashboard-recent-name :is(strong, small) { grid-column: 2; }
+.page5-dashboard .dashboard-content .dashboard-view-all { border: 0; min-width: 0; padding-inline: 0; }
+.page5-dashboard .dashboard-content .dashboard-view-all:hover { background: transparent; text-decoration: underline; }
+.page5-dashboard .dashboard-recent [data-dashboard-recent-header] { background: #fff; }
+.page5-dashboard .dashboard-recent .dashboard-recent-status { border-radius: 18px; }
+@media (max-width: 760px) {
+  .layout-page.page5-dashboard .dashboard-content { --dashboard-gap: 16px; padding-block-start: 20px !important; }
+  .page5-dashboard .dashboard-content .dashboard-stat { min-height: 130px; }
+}

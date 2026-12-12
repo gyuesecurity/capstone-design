@@ -34,7 +34,7 @@ class PageTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_pages_keep_old_urls(self):
         response = await self.client.get("/")
-        self.assertEqual((response.status_code, response.headers["location"]), (307, "/index.html"))
+        self.assertEqual((response.status_code, response.headers["location"]), (307, "/page5/index.html"))
         expected = {
             "index.html": PREVIOUS / "home" / "index.html",
             "evidence.html": PREVIOUS / "evidence-management" / "evidence.html",
@@ -51,7 +51,7 @@ class PageTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.client.get("/" + asset)).status_code, 200)
 
     async def test_every_listed_page_is_served(self):
-        for prefix, version in (("", "previous"), ("page4/", "page4")):
+        for prefix, version in (("", "previous"), ("page4/", "page4"), ("page5/", "page5")):
             files = public_files(version)
             self.assertGreaterEqual(sum(url.endswith(".html") for url in files), 29, version)  # 화면 29개씩
             for url in files:
@@ -92,6 +92,26 @@ class PageTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("script-src 'self';", policy)  # 스크립트는 여전히 이 서버 것만
         self.assertEqual(response.headers["x-frame-options"], "DENY")
         self.assertNotIn("cache-control", response.headers)  # no-store는 /api/만
+
+    async def test_registration_allows_local_preview_only_for_its_media_type(self):
+        for prefix in ("", "/page4", "/page5"):
+            for page, images, media in (("evidence_img.html", "'self' data: blob:", "'self'"),
+                                        ("evidence_video.html", "'self' data:", "'self' blob:"),
+                                        ("evidence.html", "'self' data:", "'self'")):
+                policy = (await self.client.get(f"{prefix}/{page}")).headers["content-security-policy"].split("; ")
+                self.assertIn(f"img-src {images}", policy)
+                self.assertIn(f"media-src {media}", policy)
+                self.assertIn("script-src 'self'", policy)
+
+    async def test_page5_url_preview(self):
+        page = await self.client.get("/page5/evidence_url.html")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("frame-src https: http:", page.headers["content-security-policy"].split("; "))
+        self.assertIn('sandbox="allow-scripts"', page.text)
+        self.assertNotIn("SHA-256 예시", page.text)
+        self.assertNotIn("미리보기 예시", page.text)
+        other = await self.client.get("/page5/evidence_img.html")
+        self.assertIn("frame-src 'self' blob:", other.headers["content-security-policy"].split("; "))
 
 
 if __name__ == "__main__":

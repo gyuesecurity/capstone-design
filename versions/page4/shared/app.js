@@ -2,6 +2,11 @@
   "use strict";
 
   const page = (window.location.pathname.split("/").pop() || "index.html").toLowerCase();
+  const uploadExtensions = {
+    file: [".pdf", ".doc", ".docx", ".xls", ".xlsx", ".txt", ".csv", ".html", ".htm", ".zip"],
+    image: [".jpg", ".jpeg", ".png", ".gif", ".webp"],
+    media: [".mp4", ".mov", ".webm", ".mp3", ".wav", ".m4a"]
+  };
   const normalize = (value) => String(value || "").replace(/\s+/g, " ").trim();
   let activeLayer = null;
   let activeTimer = null;
@@ -269,7 +274,11 @@
   }
 
   function showShares(record) {
-    const layer = showDialog(`
+    const template = document.querySelector("#page5-evidence-share-template");
+    const ui = template && window.Page5EvidenceUI;
+    const layer = ui ? showDialog(template.innerHTML, {
+      wide: true, variant: "page5-share-dialog", titleId: "page5-share-title",
+    }) : showDialog(`
       <h2>공유 관리</h2><p>${escapeHtml(record.name)}</p>
       <form class="share-form"><label>공유받을 계정 이메일 <input name="email" type="email" required></label>
         <p>상세 조회는 기본 권한입니다. 추가로 허용할 항목을 선택하세요.</p>
@@ -278,19 +287,25 @@
         <button class="evidence-dialog__button" type="submit">권한 저장</button>
       </form><ul class="share-list" aria-label="공유 중인 계정"></ul>
       <p role="status"></p><div class="evidence-dialog__actions">${button("닫기", "close")}</div>`, { wide: true });
+    ui?.fillShare(layer, record);
     const form = layer.querySelector("form");
     const list = layer.querySelector("ul");
     const status = layer.querySelector('[role="status"]');
-    layer.querySelector('[data-dialog-action="close"]').onclick = closeDialog;
+    const count = layer.querySelector("[data-share-count]");
+    layer.querySelectorAll('[data-dialog-action="close"]').forEach(control => { control.onclick = closeDialog; });
     async function refresh() {
       const shares = await api.shares(record.id);
       list.replaceChildren();
+      if (count) count.textContent = String(shares.length);
       for (const share of shares) {
         const item = document.createElement("li");
         const grants = ["조회", share.download && "다운로드", share.verify && "검증"].filter(Boolean);
-        const recipient = document.createElement("span");
-        recipient.textContent = share.email + " · " + grants.join(", ");
-        item.append(recipient);
+        const actions = ui ? ui.shareAccount(item, share, grants) : item;
+        if (!ui) {
+          const recipient = document.createElement("span");
+          recipient.textContent = share.email + " · " + grants.join(", ");
+          item.append(recipient);
+        }
         const edit = document.createElement("button");
         edit.type = "button";
         edit.textContent = "수정";
@@ -312,10 +327,16 @@
             status.textContent = "공유를 해제했습니다.";
           } catch (error) { status.textContent = error.message; revoke.disabled = false; }
         };
-        item.append(edit, revoke);
+        actions.append(edit, revoke);
         list.append(item);
       }
-      if (!shares.length) list.textContent = "현재 공유 중인 계정이 없습니다.";
+      if (!shares.length && ui) {
+        const message = document.createElement("li");
+        message.className = "empty-share-list";
+        message.textContent = "현재 공유 중인 계정이 없습니다.";
+        list.append(message);
+      }
+      if (!shares.length && !ui) list.textContent = "현재 공유 중인 계정이 없습니다.";
     }
     form.onsubmit = async event => {
       event.preventDefault();
@@ -340,26 +361,54 @@
   }
 
   function showLocalEvidence(record, server) {
+    const template = document.querySelector("#page5-evidence-detail-template");
+    const ui = template && window.Page5EvidenceUI;
+    const registration = registrationTime(record);
+    const canDownload = permitted(record, "DOWNLOAD");
+    const canVerify = permitted(record, "VERIFY");
     const storageNote = !server ? "이 브라우저에 저장된 파일입니다."
       : record.access?.isOwner !== false ? "서버에 보관된 원본 파일입니다."
-      : !permitted(record, "VERIFY") && !permitted(record, "DOWNLOAD") ? "조회 권한으로 공유받은 증거입니다. 원본 파일은 서버에 보관됩니다."
+      : !canVerify && !canDownload ? "조회 권한으로 공유받은 증거입니다. 원본 파일은 서버에 보관됩니다."
       : "공유받은 증거입니다. 원본 파일은 서버에 보관됩니다.";
     const selectionTime = server ? "기록 안 함" : displayDate(record.selectedAt);
-    const layer = showDialog(`
+    const layer = ui ? showDialog(template.innerHTML, {
+      wide: true, variant: "page5-detail-dialog", titleId: "page5-detail-title",
+    }) : showDialog(`
       <div class="evidence-dialog__head"><div><h2>증거 상세</h2><p>${storageNote}</p></div></div>
-      ${detailsMarkup([["증거 이름", record.name], ["파일명", record.filename], ["증거 ID", record.id], ["파일 유형", record.type], ["파일 크기", `${record.size.toLocaleString("ko-KR")} bytes`], ["등록 일시 (KST)", registrationTime(record).text], ["파일 선택 일시 (브라우저 기준)", selectionTime], ["SHA-256", record.sha256], ["무결성 상태", record.status], ["수집 출처", record.source], ["설명", record.description || "없음"], ["메모", record.memo || "없음"]])}
-      <div class="evidence-dialog__actions">${button("닫기", "close")}${record.access?.isOwner ? button("공유 관리", "share") : ""}${permitted(record, "DOWNLOAD") ? button("파일 다운로드", "download", "primary") : ""}</div>
+      ${detailsMarkup([["증거 이름", record.name], ["파일명", record.filename], ["증거 ID", record.id], ["파일 유형", record.type], ["파일 크기", `${record.size.toLocaleString("ko-KR")} bytes`], ["등록 일시 (KST)", registration.text], ["파일 선택 일시 (브라우저 기준)", selectionTime], ["SHA-256", record.sha256], ["무결성 상태", record.status], ["수집 출처", record.source], ["설명", record.description || "없음"], ["메모", record.memo || "없음"]])}
+      <div class="evidence-dialog__actions">${button("닫기", "close")}${server && location.pathname.startsWith("/page5/") ? button("관리 이력", "custody") : ""}${record.access?.isOwner ? button("공유 관리", "share") : ""}${canDownload ? button("파일 다운로드", "download", "primary") : ""}</div>
     `, { wide: true });
-    layer.querySelector('[data-dialog-action="close"]').addEventListener("click", closeDialog);
+    ui?.fillDetail(layer, record, {
+      server, canDownload, canVerify, selectionTime,
+      registrationText: registration.dateTime ? registration.text + " (KST)" : registration.text,
+    });
+    layer.querySelectorAll('[data-dialog-action="close"]').forEach(control => control.addEventListener("click", closeDialog));
     layer.querySelector('[data-dialog-action="share"]')?.addEventListener("click", () => showShares(record));
+    layer.querySelector('[data-dialog-action="custody"]')?.addEventListener("click", () => {
+      const history = showDialog(`
+        <div class="evidence-dialog__head"><div>
+          <h2>Chain of Custody</h2><p>${escapeHtml(record.name || record.id)}</p>
+        </div></div>
+        <p role="status" data-custody-status>관리 이력을 불러오는 중…</p>
+        <ol data-custody-events></ol>
+        <p role="status" data-custody-verification></p>
+        <div class="evidence-dialog__actions">${button("증거 상세로 돌아가기", "back")}
+          <button type="button" class="evidence-dialog__button evidence-dialog__button--primary" data-custody-verify disabled>이력 무결성 검사</button>
+        </div>`, { wide: true });
+      history.querySelector('[data-dialog-action="back"]').addEventListener("click", () => showLocalEvidence(record, server));
+      import("./custody.js").then(({ showEvidenceCustody }) => showEvidenceCustody(history, record.id)).catch(() => {
+        history.querySelector("[data-custody-status]").textContent = "관리 이력 화면을 열 수 없습니다. 새로고침 후 다시 시도해 주세요.";
+      });
+    });
     const download = layer.querySelector('[data-dialog-action="download"]');
+    const downloadLabel = download?.querySelector("[data-download-label]") || download;
     let downloading = false;
     download?.addEventListener("click", async function () {
       if (downloading) return;
       downloading = true;
       download.disabled = true;
       download.setAttribute("aria-busy", "true");
-      download.textContent = "파일을 불러오는 중…";
+      downloadLabel.textContent = "파일을 불러오는 중…";
       let status = layer.querySelector("[data-download-error]");
       if (!status) {
         status = document.createElement("p");
@@ -387,7 +436,7 @@
         downloading = false;
         download.disabled = false;
         download.removeAttribute("aria-busy");
-        download.textContent = failed ? "다운로드 다시 시도" : "원본 다운로드";
+        downloadLabel.textContent = failed ? "다운로드 다시 시도" : ui ? "파일 다운로드" : "원본 다운로드";
       }
     });
   }
@@ -502,6 +551,8 @@
     layer.className = "evidence-dialog-layer";
     layer.setAttribute("role", "presentation");
     layer.innerHTML = `<section class="evidence-dialog${settings.wide ? " evidence-dialog--wide" : ""}" role="dialog" aria-modal="true">${content}</section>`;
+    if (settings.variant) layer.firstElementChild.classList.add(settings.variant);
+    if (settings.titleId) layer.firstElementChild.setAttribute("aria-labelledby", settings.titleId);
     if (settings.closeOnBackdrop) {
       layer.addEventListener("click", function (event) {
         if (event.target === layer) {
@@ -796,10 +847,10 @@
     toast(`${file.name} 파일을 선택했습니다.`);
   }
 
-  function chooseEvidenceFile(accept, fields) {
+  function chooseEvidenceFile(extensions, fields) {
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = accept || "*/*";
+    input.accept = extensions.join(",");
     input.hidden = true;
     document.body.appendChild(input);
     input.addEventListener("change", function () {
@@ -836,6 +887,7 @@
     const card = document.querySelector("[data-upload-card]");
     const emptyState = document.querySelector("[data-upload-empty]");
     const badge = document.querySelector("[data-upload-badge]");
+    const typeError = document.querySelector("[data-file-type-error]");
     const filename = document.querySelector("[data-upload-filename]");
     const summary = document.querySelector("[data-upload-summary]");
     const metadata = {};
@@ -848,7 +900,26 @@
       const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)) - 1, units.length - 1);
       return `${(bytes / Math.pow(1024, index + 1)).toLocaleString("ko-KR", { maximumFractionDigits: 2 })} ${units[index]} (${bytes.toLocaleString("ko-KR")} bytes)`;
     }
+    fields.validateUpload = function (file) {
+      const extension = /^.+(\.[^.]+)$/.exec(file.name.toLowerCase())?.[1];
+      if (uploadExtensions.file.includes(extension)) return true;
+
+      typeError.replaceChildren();
+      const image = uploadExtensions.image.includes(extension);
+      if (image || uploadExtensions.media.includes(extension)) {
+        const link = document.createElement("a");
+        link.href = image ? "evidence_img.html" : "evidence_video.html";
+        link.textContent = image ? "이미지 증거" : "영상·음성 증거";
+        typeError.append("이 파일은 ", link, "에서 등록해 주세요.");
+      } else {
+        typeError.textContent = "파일 증거에는 문서와 ZIP만 등록할 수 있습니다.";
+      }
+      if (selectedUpload) typeError.append(` 현재 선택한 파일은 ${selectedUpload.file.name}입니다.`);
+      typeError.hidden = false;
+      return false;
+    };
     fields.updateUpload = async function (file) {
+      typeError.hidden = true;
       const selection = file ? { file: file, selectedAt: new Date().toISOString() } : null;
       selectedUpload = selection;
       card.hidden = !file;
@@ -920,7 +991,8 @@
     fields.canRegister = () => ready;
     fields.validateUpload = function (file) {
       message.hidden = true;
-      if (!/\.(jpe?g|png|gif|webp)$/i.test(file.name) || (file.type && !/^image\/(jpeg|png|gif|webp)$/i.test(file.type))) {
+      if (!/\.(jpe?g|png|gif|webp)$/i.test(file.name) ||
+          (file.type && !/^(?:image\/(?:p?jpeg|jpg|(?:x-)?png|gif|webp)|application\/octet-stream)$/i.test(file.type))) {
         showError("JPG, JPEG, PNG, GIF, WEBP 이미지 파일을 선택해 주세요.");
         return false;
       }
@@ -1045,6 +1117,8 @@
   function setupUrlRegistration(fields) {
     if (!fields.url) return;
     fields.url.value = "";
+    const preview = document.querySelector("[data-url-preview]");
+    const open = document.querySelector("[data-url-open]");
     function reset() {
       fields.url.setCustomValidity("");
       try { sessionStorage.removeItem(`evidence-url:${page}`); } catch (_) { /* No URL has been collected. */ }
@@ -1052,14 +1126,53 @@
       if (badge) badge.textContent = "주소 입력 대기";
       const checked = document.querySelector("[data-url-checked]");
       if (checked) checked.textContent = "주소 확인 후 표시";
+      if (preview) {
+        preview.hidden = true;
+        preview.removeAttribute("src");
+        open.hidden = true;
+        open.removeAttribute("href");
+        document.querySelector("[data-url-empty]").hidden = false;
+      }
       setRegistrationState("empty");
     }
     fields.url.addEventListener("input", reset);
+    if (preview) fields.url.addEventListener("keydown", event => {
+      if (event.key === "Enter" && !event.isComposing) {
+        event.preventDefault();
+        collectUrl(fields.url);
+      }
+    });
     reset();
   }
 
   function collectUrl(input) {
     if (!input) return false;
+    const preview = document.querySelector("[data-url-preview]");
+    if (preview) {
+      let address;
+      const raw = input.value.trim();
+      try {
+        const candidate = /^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : "https://" + raw;
+        address = new URL(candidate);
+        if (!["https:", "http:"].includes(address.protocol) || address.username || address.password ||
+            !raw || /^[/?#\\]/.test(raw)) throw new Error();
+      } catch {
+        input.setCustomValidity("로그인 정보가 포함되지 않은 웹페이지 주소를 입력해 주세요.");
+        input.reportValidity();
+        return false;
+      }
+      input.value = address.href;
+      input.setCustomValidity("");
+      const open = document.querySelector("[data-url-open]");
+      open.href = address.href;
+      open.hidden = false;
+      document.querySelector("[data-url-empty]").hidden = true;
+      document.querySelector("[data-url-checked]").textContent = address.href;
+      if (preview.getAttribute("src") !== address.href) preview.src = address.href;
+      preview.hidden = false;
+      setRegistrationState("ready");
+      return true;
+    }
     const value = normalize(input.value);
     input.value = value;
     input.setCustomValidity(isHttpUrl(value) ? "" : "http 또는 https로 시작하는 웹페이지 주소를 입력해 주세요.");
@@ -1083,6 +1196,10 @@
     const localPrefix = /^LOCAL-\d{8}(?=-)/.exec(value);
     const prefix = localPrefix ? localPrefix[0] : value.slice(0, 8);
     const shortId = abbreviated ? `${prefix}…${value.slice(-6)}` : value;
+    if (window.Page5EvidenceUI) {
+      window.Page5EvidenceUI.renderId(cell, value, shortId, index);
+      return;
+    }
     const valueId = `evidence-id-${index}`;
 
     cell.classList.add("evidence-id-cell");
@@ -1141,6 +1258,11 @@
     input.value = id;
     input.setAttribute("aria-label", label);
     controlLabel.append(input);
+    if (window.Page5EvidenceUI) {
+      const mark = document.createElement("span");
+      mark.setAttribute("aria-hidden", "true");
+      controlLabel.append(mark);
+    }
     cell.appendChild(controlLabel);
     return input;
   }
@@ -1169,11 +1291,14 @@
     const notice = document.querySelector("[data-evidence-scope]");
     const empty = document.querySelector(".evidence-local-empty");
     const counts = Array.from(document.querySelectorAll("[data-evidence-count]"));
-    let stored, server;
+    const organizerRoot = document.querySelector("[data-page5-organizer]");
+    const requestedScope = new URLSearchParams(location.search).get("scope");
+    const scope = organizerRoot && ["owned", "shared"].includes(requestedScope) ? requestedScope : "all";
+    let stored, server, organizer;
     try {
       server = await api.enabled();
       notice.textContent = server ? "직접 등록했거나 공유받은 증거를 확인할 수 있습니다." : "이 브라우저에 등록한 증거입니다. 브라우저 데이터를 삭제하면 파일도 삭제됩니다.";
-      stored = await (server ? api.list("all") : evidenceStore("readonly", tx => tx.objectStore("records").getAll()));
+      stored = await (server ? api.list(scope) : evidenceStore("readonly", tx => tx.objectStore("records").getAll()));
     } catch (error) {
       empty.textContent = `증거 목록을 불러오지 못했습니다. ${error.message || "새로고침해 주세요."}`;
       counts.forEach(element => { element.textContent = "불러오기 실패"; });
@@ -1208,7 +1333,8 @@
       }
       cells[1].append(title, filename);
       cells[1].classList.add("evidence-local-name");
-      cells[2].textContent = record.type;
+      const displayType = window.Page5EvidenceUI?.evidenceType?.(record) ?? record.type;
+      cells[2].textContent = displayType;
       const registration = registrationTime(record);
       const time = document.createElement(registration.dateTime ? "time" : "span");
       time.textContent = registration.text;
@@ -1221,11 +1347,21 @@
       const detail = document.createElement("button");
       detail.type = "button";
       detail.className = "evidence-local-detail";
-      detail.textContent = "상세보기";
+      if (organizerRoot) {
+        detail.setAttribute("aria-label", "상세보기");
+        const arrow = document.createElement("img");
+        arrow.src = "assets/brand/p5-library-detail.svg";
+        arrow.width = 16;
+        arrow.height = 16;
+        arrow.alt = "";
+        detail.append(arrow);
+      } else {
+        detail.textContent = "상세보기";
+      }
       detail.addEventListener("click", function () { showLocalEvidence(record, server); });
       cells[6].replaceChildren(detail);
       tableHeader.parentElement.append(row);
-      return Object.assign(record, { row, registration });
+      return Object.assign(record, { row, registration, displayType });
     });
 
     const search = document.querySelector(".evidence-list-search");
@@ -1233,10 +1369,18 @@
     const statusFilter = document.querySelector('[data-evidence-list-filter="status"]');
     const dateFilter = document.querySelector('[data-evidence-list-filter="date"]');
     const sortFilter = document.querySelector('[data-evidence-list-filter="sort"]');
-    const types = new Set(records.map(record => record.type).filter(Boolean));
-    const dates = new Set(records.map(record => record.registration.day).filter(Boolean));
-    [...types].sort().forEach(type => typeFilter.add(new Option(type, type)));
-    [...dates].sort().reverse().forEach(day => dateFilter.add(new Option(day, day)));
+    function updateFilterOptions(select, values) {
+      const previous = select.value;
+      select.replaceChildren(select.options[0], ...values.map(value => new Option(value, value)));
+      if (values.includes(previous)) select.value = previous;
+    }
+    function refreshFilterOptions() {
+      const types = new Set(records.map(record => record.displayType).filter(Boolean));
+      const dates = new Set(records.map(record => record.registration.day).filter(Boolean));
+      updateFilterOptions(typeFilter, [...types].sort());
+      updateFilterOptions(dateFilter, [...dates].sort().reverse());
+    }
+    refreshFilterOptions();
 
     const count = document.querySelector('[data-evidence-count="visible"]');
     document.querySelector('[data-evidence-count="total"]').textContent = `${records.length}개`;
@@ -1254,6 +1398,8 @@
     });
 
     const verifyButton = document.querySelector("[data-evidence-verify]");
+    const selectionBar = document.querySelector("[data-library-selection]");
+    const selectionCount = selectionBar?.querySelector("[data-library-selected-count]");
 
     function visibleRecords() {
       return matchingRecords.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
@@ -1261,7 +1407,12 @@
 
     function updateSelection() {
       const matches = matchingRecords.length === records.length ? "" : `검색 ${matchingRecords.length}건 / `;
-      count.textContent = `${matches}전체 ${records.length}건 · ${selected.size}건 선택`;
+      count.textContent = organizerRoot ? String(matchingRecords.length) : `${matches}전체 ${records.length}건 · ${selected.size}건 선택`;
+      if (selectionBar) {
+        selectionBar.hidden = selected.size === 0;
+        selectionCount.textContent = `${selected.size}건 선택됨`;
+      }
+      organizer?.updateSelection();
       const visible = visibleRecords().filter(record => permitted(record, "VERIFY"));
       if (allCheckbox) {
         allCheckbox.disabled = !visible.length;
@@ -1294,8 +1445,8 @@
       const status = statusFilter && statusFilter.value;
       const date = dateFilter && dateFilter.value;
       matchingRecords = orderedRecords.filter(function (record) {
-        return (!query || `${record.name} ${record.filename || ""} ${record.id}`.toLowerCase().includes(query)) &&
-          (!type || record.type === type) && (!status || record.status === status) && (!date || record.registration.day === date);
+        return (!organizer || organizer.includes(record)) && (!query || `${record.name} ${record.filename || ""} ${record.id}`.toLowerCase().includes(query)) &&
+          (!type || record.displayType === type) && (!status || record.status === status) && (!date || record.registration.day === date);
       });
       currentPage = 0;
       renderPage();
@@ -1326,7 +1477,7 @@
         updateSelection();
       });
       record.row.addEventListener("click", function (event) {
-        if (record.checkbox.disabled || event.target.closest("input, label, button, a, .evidence-id-cell")) return;
+        if (record.checkbox.disabled || event.target.closest("input, label, button, a, select, .evidence-id-cell")) return;
         record.checkbox.checked = !record.checkbox.checked;
         record.checkbox.dispatchEvent(new Event("change", { bubbles: true }));
       });
@@ -1341,7 +1492,18 @@
         updateSelection();
       });
     }
-    document.querySelector(".evidence-filter-apply").addEventListener("click", applyFilters);
+    selectionBar?.querySelector("[data-library-clear-selection]")?.addEventListener("click", () => {
+      selected.clear();
+      records.forEach(record => { record.checkbox.checked = false; });
+      updateSelection();
+      if (allCheckbox && !allCheckbox.disabled) allCheckbox.focus();
+      else search?.focus();
+    });
+    document.querySelector(".evidence-filter-apply")?.addEventListener("click", applyFilters);
+    if (organizerRoot) {
+      search?.addEventListener("input", applyFilters);
+      [typeFilter, statusFilter, dateFilter].forEach(control => control?.addEventListener("change", applyFilters));
+    }
     document.querySelector(".evidence-filter-reset").addEventListener("click", function () {
       if (search) search.value = "";
       [typeFilter, statusFilter, dateFilter].filter(Boolean).forEach(function (control) { control.value = ""; });
@@ -1373,6 +1535,63 @@
       window.location.href = "verification.html";
     }
     verifyButton.addEventListener("click", beginVerification);
+    if (organizerRoot) {
+      try {
+        const accountId = server ? (await api.profile()).id : null;
+        async function checkEvidenceAccount() {
+          if (server !== await api.enabled() || (server && (await api.profile())?.id !== accountId)) {
+            throw new Error("로그인 계정이 변경되었습니다. 새로고침해 주세요.");
+          }
+        }
+        async function listEvidence() {
+          await checkEvidenceAccount();
+          return server ? api.list("all") : evidenceStore("readonly", tx => tx.objectStore("records").getAll());
+        }
+        async function removeEvidence(ids) {
+          if (!Array.isArray(ids) || ids.some(id => typeof id !== "string" || !id)) {
+            throw new Error("삭제할 증거 목록을 확인해 주세요.");
+          }
+          const removed = new Set(ids);
+          if (removed.size === 0) return;
+          await checkEvidenceAccount();
+          if (server) {
+            await api.request("/api/evidence/remove", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ ids: [...removed] }),
+            });
+          } else {
+            await evidenceStore("readwrite", tx => {
+              const files = tx.objectStore("files");
+              const metadata = tx.objectStore("records");
+              for (const id of removed) {
+                files.delete(id);
+                metadata.delete(id);
+              }
+            });
+          }
+          for (const id of removed) selected.delete(id);
+          for (let index = records.length - 1; index >= 0; index--) {
+            if (!removed.has(records[index].id)) continue;
+            records[index].row.remove();
+            records.splice(index, 1);
+          }
+          orderedRecords = orderedRecords.filter(record => !removed.has(record.id));
+          document.querySelector('[data-evidence-count="total"]').textContent = `${records.length}개`;
+          refreshFilterOptions();
+          const queue = readVerificationSelection();
+          saveVerificationSelection(queue.filter(record => !removed.has(record?.id)));
+        }
+        const { setupPage5Library } = await import("./page5-library.js?v=6");
+        organizer = setupPage5Library({
+          root: organizerRoot, records, selected, accountId, refresh: applyFilters,
+          server, listEvidence, removeEvidence,
+          selectedInView: () => matchingRecords.filter(record => selected.has(record.id)),
+        });
+      } catch {
+        organizerRoot.querySelector("[data-library-feedback]").textContent = "폴더와 즐겨찾기를 불러올 수 없습니다.";
+      }
+    }
     applySort();
     const detailId = new URLSearchParams(window.location.search).get("id");
     const detailRecord = records.find(record => record.id === detailId);
@@ -1381,9 +1600,9 @@
 
   function setupRegistration() {
     const configs = {
-      "evidence_file.html": { kind: "파일", meta: "문서 · 파일", submit: "증거 등록", select: "파일 선택", accept: "*/*" },
-      "evidence_img.html": { kind: "이미지", meta: "이미지 파일", submit: "이미지 증거 등록", select: "이미지 선택", accept: "image/*" },
-      "evidence_video.html": { kind: "영상·음성", meta: "영상 · 음성 파일", submit: "영상·음성 증거 등록", select: "파일 선택", accept: "video/*,audio/*" },
+      "evidence_file.html": { kind: "파일", meta: "문서 · ZIP", submit: "증거 등록", select: "파일 선택", extensions: uploadExtensions.file },
+      "evidence_img.html": { kind: "이미지", meta: "이미지 파일", submit: "이미지 증거 등록", select: "이미지 선택", extensions: uploadExtensions.image },
+      "evidence_video.html": { kind: "영상·음성", meta: "영상 · 음성 파일", submit: "영상·음성 증거 등록", select: "파일 선택", extensions: uploadExtensions.media },
       "evidence_url.html": { kind: "웹페이지", meta: "본문과 메타데이터 수집", submit: "시연 결과 보기", select: "주소 확인", defaultUrl: "https://example.com/article/123" }
     };
     const config = configs[page];
@@ -1401,7 +1620,7 @@
       setupUrlRegistration(fields);
       bind(config.select, () => collectUrl(fields.url), { primaryOnly: true });
     } else {
-      const openPicker = () => chooseEvidenceFile(config.accept, fields);
+      const openPicker = () => chooseEvidenceFile(config.extensions, fields);
       bind(config.select, openPicker, { primaryOnly: true });
       if (config.kind === "파일") bind("다른 파일 선택", openPicker, { all: true });
       if (config.kind === "이미지") bind("이미지 변경", openPicker, { all: true });

@@ -71,7 +71,7 @@ class ReportTests(unittest.IsolatedAsyncioTestCase):
         await self.client.aclose()
         self.temporary.cleanup()
 
-    def fake_render(self, bundle):
+    def fake_render(self, bundle, **context):
         self.bundles.append(bundle)
         return tiny_pdf(bundle["reportId"])
 
@@ -230,7 +230,7 @@ class ReportTests(unittest.IsolatedAsyncioTestCase):
         storage = self.app.state.storage
         calls = {"n": 0}
 
-        def render(bundle):
+        def render(bundle, **context):
             calls["n"] += 1
             if calls["n"] <= times:
                 with closing(storage.connect()) as connection, db.write_transaction(connection):
@@ -268,7 +268,7 @@ class ReportTests(unittest.IsolatedAsyncioTestCase):
                               json={"email": "friend@example.com", "download": False, "verify": False})
         before = self.counts()
 
-        def revoke_then_render(bundle):
+        def revoke_then_render(bundle, **context):
             with closing(self.raw()) as connection, connection:
                 connection.execute("UPDATE evidence_permissions SET revoked_at = 't' WHERE permission = 'VIEW'")
             return self.fake_render(bundle)
@@ -285,10 +285,10 @@ class ReportTests(unittest.IsolatedAsyncioTestCase):
         cases = [
             (PdfRenderError("x"), "PDF 생성기를 사용할 수 없어 보고서를 만들지 못했습니다."),
             (ReportBundleError("FIELD_TYPE", "bundle"), "보고서 데이터 형식 오류로 PDF를 만들지 못했습니다."),
-            (lambda bundle: b"not a pdf", "생성된 PDF가 검사를 통과하지 못했습니다."),
-            (lambda bundle: tiny_pdf("RPT-other"), "생성된 PDF가 검사를 통과하지 못했습니다."),     # reportId 없음
-            (lambda bundle: tiny_pdf(bundle["reportId"], b"/OpenAction 3 0 R "), "생성된 PDF가 검사를 통과하지 못했습니다."),
-            (lambda bundle: tiny_pdf(bundle["reportId"], b"/Names << /JavaScript 5 0 R >> "), "생성된 PDF가 검사를 통과하지 못했습니다."),
+            (lambda bundle, **context: b"not a pdf", "생성된 PDF가 검사를 통과하지 못했습니다."),
+            (lambda bundle, **context: tiny_pdf("RPT-other"), "생성된 PDF가 검사를 통과하지 못했습니다."),     # reportId 없음
+            (lambda bundle, **context: tiny_pdf(bundle["reportId"], b"/OpenAction 3 0 R "), "생성된 PDF가 검사를 통과하지 못했습니다."),
+            (lambda bundle, **context: tiny_pdf(bundle["reportId"], b"/Names << /JavaScript 5 0 R >> "), "생성된 PDF가 검사를 통과하지 못했습니다."),
         ]
         for effect, detail in cases:
             with mock.patch("server.reports.render_report_pdf", side_effect=effect):
@@ -371,13 +371,24 @@ class RealRendererTests(unittest.IsolatedAsyncioTestCase):
                 evidence_id = (await client.post("/api/evidence", headers=headers,
                                                  files={"file": ("증거.txt", b"real", "text/plain")})).json()["id"]
                 await client.post(f"/api/evidence/{evidence_id}/verify", headers=headers)
-                response = await client.post("/api/reports", headers=headers, json={
+                payload = {
                     "title": "실제 렌더러 보고서 <b>", "project": "", "description": "", "selected": [evidence_id],
-                    "options": ["basic", "metadata", "hash", "results", "custody"]})
+                    "options": ["basic", "metadata", "hash", "results", "custody"]}
+                preview = await client.post("/api/reports/preview", headers=headers, json=payload)
+                self.assertEqual(preview.status_code, 200)
+                preview_text = "".join(page.extract_text() for page in PdfReader(BytesIO(preview.content)).pages)
+                for expected in ("미리보기", "Chain of Custody", "증거 등록", "무결성 검증"):
+                    self.assertIn(expected, preview_text)
+                self.assertEqual((await client.get("/api/reports", headers=headers)).json(), [])
+                without = await client.post("/api/reports/preview", headers=headers, json={**payload, "options": ["basic"]})
+                self.assertNotIn("Chain of Custody", "".join(p.extract_text() for p in PdfReader(BytesIO(without.content)).pages))
+                response = await client.post("/api/reports", headers=headers, json=payload)
                 self.assertEqual(response.status_code, 201, response.text)
                 report = response.json()
                 pdf = (await client.get(f"/api/reports/{report['id']}/download", headers=headers)).content
         text = "".join(page.extract_text() for page in PdfReader(BytesIO(pdf)).pages)
+        for expected in ("Chain of Custody", "증거 등록", "무결성 검증"):
+            self.assertIn(expected, text)
         for expected in (report["id"], "실제 렌더러 보고서 <b>", "임경영", report["created"], "일치"):
             self.assertIn(expected, text)
 

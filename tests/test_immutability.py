@@ -182,6 +182,23 @@ class MigrationTests(unittest.IsolatedAsyncioTestCase):
         main.create_app(self.root)
         self.assertEqual(len(list((self.root / "backups").iterdir())), 1)
 
+    async def test_v8_evidence_can_be_removed_after_migration(self):
+        self.make_stage2_db()
+        with mock.patch.object(db, "MIGRATIONS", db.MIGRATIONS[:8]), mock.patch.object(db, "SCHEMA_VERSION", 8):
+            main.create_app(self.root)
+
+        app = main.create_app(self.root)
+        self.assertEqual(len(list((self.root / "backups").glob("evidence-v8-*.sqlite3"))), 1)
+        headers = {"Authorization": f"Bearer {LEGACY_TOKEN}"}
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            self.assertEqual((await client.get("/api/evidence/EV-old", headers=headers)).status_code, 200)
+            response = await client.post("/api/evidence/remove", headers=headers, json={"ids": ["EV-old"]})
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual((await client.get("/api/evidence/EV-old", headers=headers)).status_code, 404)
+        with closing(sqlite3.connect(self.db_path)) as connection:
+            self.assertEqual(connection.execute("SELECT id FROM evidence").fetchall(), [("EV-old",)])
+            self.assertEqual(connection.execute("SELECT COUNT(*) FROM chain_of_custody").fetchone()[0], 0)
+
     def test_failed_migration_rolls_back_everything(self):
         self.make_stage2_db()
 

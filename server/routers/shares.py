@@ -83,6 +83,7 @@ def update_share(evidence_id: str, payload: ShareUpdate, user: sqlite3.Row = Dep
     wanted = {"VIEW"} | ({"DOWNLOAD"} if payload.download else set()) | ({"VERIFY"} if payload.verify else set())
 
     with closing(storage.connect()) as connection, write_transaction(connection):
+        viewable_evidence(connection, user, evidence_id)
         target = connection.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
         if target is None:
             raise HTTPException(404, "사용자를 찾을 수 없습니다.")
@@ -112,6 +113,7 @@ def revoke_share(evidence_id: str, user_id: str, user: sqlite3.Row = Depends(cur
                  storage: Storage = Depends(get_storage)):
     _owner_evidence(storage, user, evidence_id)
     with closing(storage.connect()) as connection, write_transaction(connection):
+        viewable_evidence(connection, user, evidence_id)
         current = active_permissions(connection, evidence_id, user_id)
         if "VIEW" not in current:
             raise HTTPException(404, "공유 정보를 찾을 수 없습니다.")

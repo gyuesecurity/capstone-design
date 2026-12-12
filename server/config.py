@@ -15,11 +15,13 @@ MAX_FILE_SIZE = 50 * 1024 * 1024
 # 파일을 읽고 쓸 때 한 번에 처리하는 크기 (1 MiB)
 CHUNK_SIZE = 1024 * 1024
 # 등록을 허용하는 파일 확장자
-ALLOWED_EXTENSIONS = {
-    ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".zip", ".txt", ".csv",
-    ".html", ".htm", ".png", ".jpg", ".jpeg", ".gif", ".webp",
-    ".mp4", ".mov", ".webm", ".mp3", ".wav", ".m4a",
+EXTENSIONS_BY_KIND = {
+    "파일": {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".txt", ".csv", ".html", ".htm", ".zip"},
+    "이미지": {".png", ".jpg", ".jpeg", ".gif", ".webp"},
+    "영상·음성": {".mp4", ".mov", ".webm", ".mp3", ".wav", ".m4a"},
 }
+KIND_BY_EXTENSION = {extension: kind for kind, extensions in EXTENSIONS_BY_KIND.items() for extension in extensions}
+ALLOWED_EXTENSIONS = KIND_BY_EXTENSION.keys()
 # 검증 상태 코드 → 화면에 보여 줄 한글 이름
 STATUS_LABELS = {
     "NOT_VERIFIED": "미검증", "MATCH": "일치", "MISMATCH": "불일치", "UNAVAILABLE": "검증 불가"

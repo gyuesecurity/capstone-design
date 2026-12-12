@@ -62,8 +62,9 @@ class SecurityTests(unittest.IsolatedAsyncioTestCase):
     async def login(self, password, email="owner@example.com"):
         return await self.client.post("/api/auth/login", json={"email": email, "password": password})
 
-    async def upload(self, filename, content):
+    async def upload(self, filename, content, kind=None):
         return await self.client.post("/api/evidence", headers=self.headers,
+                                      data={"kind": kind} if kind is not None else {},
                                       files={"file": (filename, content, "application/octet-stream")})
 
     # ---------------------------------------------------------------- 1) 로그인 실패 제한
@@ -155,6 +156,25 @@ class SecurityTests(unittest.IsolatedAsyncioTestCase):
             download = await self.client.get(f"/api/evidence/{response.json()['id']}/download", headers=self.headers)
             self.assertEqual(download.content, content, filename)
 
+    async def test_upload_category_matches_extension(self):
+        for filename, content, expected_kind in (
+            ("사진.PNG", b"\x89PNG\r\n\x1a\n", "이미지"),
+            ("동영상.mp4", b"\0\0\0\x14ftypisom", "영상·음성"),
+            ("녹음.mp3", b"ID3", "영상·음성"),
+        ):
+            with self.subTest(filename=filename):
+                rejected = await self.upload(filename, content, "파일")
+                self.assertEqual(rejected.status_code, 415)
+                self.assertIn(expected_kind, rejected.json()["detail"])
+                for kind in (expected_kind, None):
+                    accepted = await self.upload(filename, content, kind)
+                    self.assertEqual(accepted.status_code, 201, accepted.text)
+                    self.assertEqual(accepted.json()["kind"], expected_kind)
+        for filename, content in (("기록.PDF", b"%PDF-1.7"), ("자료.zip", zip_bytes(["data.txt"]))):
+            response = await self.upload(filename, content, "파일")
+            self.assertEqual(response.status_code, 201, response.text)
+            self.assertEqual(response.json()["kind"], "파일")
+
     async def test_long_korean_text_is_accepted(self):
         # 8 KiB 경계가 한글 글자 중간에 걸리는 경우 3가지 모두 (B 코드는 이 중 하나를 거부했음)
         for pad in range(3):
@@ -225,7 +245,7 @@ class SecurityTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("max-age=", (await secure.get("/api/health")).headers["strict-transport-security"])
 
     def test_migration_creates_login_attempts(self):
-        self.assertEqual(db.SCHEMA_VERSION, 8)
+        self.assertGreaterEqual(db.SCHEMA_VERSION, 8)
         with closing(self.raw()) as connection:
             columns = [row[1] for row in connection.execute("PRAGMA table_info(login_attempts)")]
         self.assertEqual(columns, ["identifier", "failures", "first_failed_at", "blocked_until"])

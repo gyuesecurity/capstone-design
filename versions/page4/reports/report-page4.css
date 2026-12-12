@@ -129,6 +129,7 @@
 .rp-evidence-grid > :only-child { grid-column: 1/-1; }
 .rp-screen .report-extra-evidence { border: 1px solid var(--page4-line); background: #f6f7f5; min-width: 0; padding: 17px; font-size: 13px; }
 .rp-screen .report-extra-evidence p { margin: 6px 0 0; overflow-wrap: anywhere; }
+.report-extra-evidence .report-status-flag { font-weight: 700; border: 1.5px solid currentColor; padding: 0 4px; }
 .rp-screen .report-extra-evidence p[data-report-option-section=hash] { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
 .rp-screen .report-draft-note { margin: 12px 0; padding: 12px 16px; background: #e8edeb; border-radius: 7px; border: 0; color: var(--page4-muted); white-space: pre-line; overflow-wrap: anywhere; }
 .rp-custody { margin-top: 22px; }

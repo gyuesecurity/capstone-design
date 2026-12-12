@@ -1,0 +1,43 @@
+.page5-account { --page4-navy: #1d2e3c; --page4-canvas: #f0f1ee; --page4-line: #d7ddda; }
+.page5-account-main { min-width: 0; padding: 32px var(--page4-gutter) 48px; }
+.page5-account-main :is(h1,h2,p) { margin: 0; }
+.page5-account-main header h1 { font-size: 32px; letter-spacing: -.035em; }
+.page5-account-main header p, .page5-account-identity small { margin-top: 4px; color: var(--page4-muted); font-size: 13px; }
+.page5-account-status { padding-block: 10px; color: var(--page4-muted); }
+.page5-account-layout { display: grid; grid-template-columns: minmax(185px,260px) minmax(0,1fr); align-items: start; gap: 18px; margin-top: 18px; }
+.page5-account-content, .page5-account-panels { min-width: 0; display: grid; gap: 15px; }
+.page5-account-panels { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.page5-account-card { min-width: 0; padding: 19px 22px; border: 1px solid var(--page4-line); border-radius: 15px; background: #fff; }
+.page5-account-card h2 { font-size: 17px; }
+.page5-account-menu { padding: 16px 12px; }
+.page5-account-menu .page5-account-identity { margin: 5px 10px 16px; }
+.page5-account-menu nav { display: grid; gap: 3px; }
+.page5-account-menu nav a { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 6px 11px; border-radius: 8px; color: var(--page4-ink); font-size: 14px; text-decoration: none; }
+.page5-account-menu nav :is(a:hover,[aria-current]) { background: #edf0ef; }
+.page5-account-menu nav a:last-child { color: #985c5c; }
+.page5-account-profile { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.page5-account-identity { display: flex; min-width: 0; align-items: center; gap: 15px; }
+.page5-account-identity > span { flex: none; display: grid; width: 60px; height: 60px; place-items: center; border-radius: 50%; color: #fff; background: #1d2e3c; font-size: 19px; font-weight: 700; }
+.page5-account-menu [data-page5-account-avatar] { width: 40px; height: 40px; font-size: 14px; }
+.page5-account-identity small, .page5-sharing small { display: block; overflow-wrap: anywhere; }
+.page5-account-profile h2 { font-size: 22px; }
+.page5-account-main .page5-account-facts { display: flex; flex-wrap: wrap; gap: 5px 15px; margin-top: 7px; color: var(--page4-muted); font-size: 12px; }
+.page5-account-edit { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--page4-line); color: var(--page4-ink); font-weight: 700; text-decoration: none; }
+.page5-account-section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 9px; }
+.page5-account-section-head :is(button,a) { padding: 0; border: 0; background: transparent; color: var(--page4-muted); font: inherit; font-size: 12px; text-decoration: none; cursor: pointer; }
+.page5-account-section-head :is(button,a):hover { text-decoration: underline; }
+.page5-account-card ul { margin: 10px 0 0; padding: 0; list-style: none; }
+.page5-account-card li { display: flex; align-items: center; gap: 9px; padding: 9px 0; }
+.page5-account-card li + li { border-top: 1px solid var(--page4-line); }
+.page5-account-card li time { display: block; color: var(--page4-muted); font-size: 12px; }
+.page5-account-card li img { box-sizing: content-box; padding: 8px; border-radius: 9px; background: #f0f1ee; }
+.page5-account-main .page5-account-note { margin-top: 13px; padding: 8px 10px; border-radius: 7px; background: #f0f1ee; color: var(--page4-muted); font-size: 12px; }
+.page5-sharing a { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 12px; background: #f0f1ee; border-radius: 10px; color: inherit; text-decoration: none; }
+.page5-sharing a img { box-sizing: content-box; padding: 9px; background: #fff; border-radius: 8px; }
+.page5-sharing a > span:last-child { margin-inline-start: auto; }
+.page5-sharing a small, .page5-account-terms li > span:last-child { color: var(--page4-muted); font-size: 12px; }
+.page5-account-terms li { justify-content: space-between; flex-wrap: wrap; }
+.page5-account-terms small { display: inline-block; padding: 2px 5px; margin-inline-end: 5px; border-radius: 4px; background: #e5ede9; color: #3e7765; }
+.page5-account [hidden] { display: none !important; }
+@media (max-width: 1080px) { .page5-account-panels { grid-template-columns: minmax(0,1fr); } }
+@media (max-width: 760px) { .page5-account-main { padding-top: 22px; } .page5-account-layout { grid-template-columns: minmax(0,1fr); } .page5-account-menu nav { grid-template-columns: repeat(2,minmax(0,1fr)); } }

@@ -10,7 +10,7 @@
         @page {
             size: A4;
             margin: 20mm;
-            @bottom-center { content: "EVIDENCE {{ reportId }}"; font-family: 'NanumGothic'; font-size: 10pt; }
+            @bottom-center { content: "EVIDENCE {{ '미리보기' if preview|default(false) else reportId }}"; font-family: 'NanumGothic'; font-size: 10pt; }
         }
         body { font-family: 'NanumGothic'; font-size: 10.5pt; color: #333; line-height: 1.6; }
         h1, td { overflow-wrap: anywhere; }
@@ -25,6 +25,8 @@
         /* 64자 해시는 줄바꿈·생략 없이 한 줄 (9pt 기준 약 110mm, 본문 폭 안) */
         /* 일치가 아닌 상태: 색 없이 굵은 글자·실선 테두리로 구분 (흑백 인쇄 대비). 글자는 받은 값 그대로 */
         .status-flag { font-weight: bold; border: 1.5px solid #000; padding: 0 4px; }
+        .custody-events { margin: 4px 0 8px; padding-left: 18px; }
+        .custody-events li { break-inside: avoid; overflow-wrap: anywhere; }
         .hash { margin: 0; white-space: nowrap; font-size: 9pt; background: #f4f4f4; padding: 4px 6px; }
     </style>
 </head>
@@ -36,7 +38,7 @@
     </div>
 
     <!-- 필수: 첫 페이지 본문 보고서 ID 표시 -->
-    <p class="report-id">보고서 ID: <span class="nowrap">EVIDENCE {{ reportId }}</span></p>
+    <p class="report-id">보고서 ID: <span class="nowrap">{{ '미리보기 · 생성 시 발급' if preview|default(false) else 'EVIDENCE ' ~ reportId }}</span></p>
 
     <table>
         <tr><th>사건·프로젝트</th><td>{{ v(report.project) }}</td></tr>
@@ -90,6 +92,14 @@
         {% endif %}
 
         {% if 'custody' in opts %}
+        {% if custody_events is defined and custody_events.get(item.id) %}
+        <p class="label">Chain of Custody · 관리 이력</p>
+        <ol class="custody-events">
+            {% for event in custody_events[item.id] %}
+            <li>{{ event.action }} · {{ event.time }} ({{ timeZone }}) · {{ v(event.actor) }} · {{ event.result }}</li>
+            {% endfor %}
+        </ol>
+        {% endif %}
         <p class="hash">관리 이력 기준점: {{ item.custodySnapshot.sequenceNo }} · {{ item.custodySnapshot.eventHash }}</p>
         {% endif %}
     </div>

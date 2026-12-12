@@ -29,9 +29,11 @@ class EvidenceApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 201, response.text)
         return response.json()["token"]
 
-    async def test_both_web_versions_have_separate_entry_points(self):
+    async def test_web_versions_have_separate_entry_points(self):
         for path, destination, marker in (
-            ("/", "/index.html", "EVIDENCE"),
+            ("/", "/page5/index.html", "page5-landing.css"),
+            ("/page5/", "/page5/index.html", "page5-landing.css"),
+            ("/page5", "/page5/index.html", "page5-landing.css"),
             ("/page4/", "/page4/index.html", "처음 등록한 파일"),
             ("/page4", "/page4/index.html", "처음 등록한 파일"),
         ):

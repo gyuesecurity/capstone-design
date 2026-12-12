@@ -23,6 +23,7 @@ from ..reports import (
     create_report,
     load_report,
     pdf_filename,
+    preview_report,
     read_report_pdf,
     report_dict,
     report_list_item,
@@ -39,6 +40,12 @@ router = APIRouter()
 def create(payload: ReportCreate, user: sqlite3.Row = Depends(current_user), storage: Storage = Depends(get_storage)):
     return create_report(storage, user, payload.title, payload.project, payload.description,
                          payload.selected, payload.options)
+
+
+@router.post("/api/reports/preview")
+def preview(payload: ReportCreate, user: sqlite3.Row = Depends(current_user), storage: Storage = Depends(get_storage)):
+    pdf = preview_report(storage, user, payload.title, payload.project, payload.description, payload.selected, payload.options)
+    return Response(pdf, media_type="application/pdf", headers={"Cache-Control": "no-store"})
 
 
 # R2: 내 보고서 목록 (최근 순, 읽기만 함)

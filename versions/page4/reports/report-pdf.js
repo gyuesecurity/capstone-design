@@ -59,10 +59,58 @@ function evidenceCard(item, options, formatDate) {
     layout: { hLineWidth: () => 0.6, vLineWidth: () => 0.6, hLineColor: () => '#cccccc', vLineColor: () => '#cccccc' } };
 }
 
-export async function createReportPdf(data, items, formatDate) {
-  if (!resources) resources = Promise.all([loadEngine(), fontBytes('NanumGothic-Regular.ttf'), fontBytes('NanumGothic-Bold.ttf')])
-    .catch(error => { resources = null; throw error; });
-  const [engine, regular, bold] = await resources;
+function reportFields(rows) {
+  return { table: { widths: ['28%', '*'], body: rows.map(([label, value]) => [
+    { text: label, bold: true }, typeof value === 'string' ? { text: wrap(value || '미기록') } : value
+  ]) }, layout: 'noBorders', margin: [0, 2, 0, 7] };
+}
+
+function page5Content(data, items, formatDate, localCustodyLines) {
+  const has = key => data.options.includes(key);
+  const stamp = time => time ? formatDate(time, true) + ' (KST)' : '미기록';
+  const content = [
+    { text: wrap(data.title), bold: true, fontSize: 19, alignment: 'center', margin: [0, 0, 0, 12] },
+    { canvas: [{type:'line', x1:0, y1:0, x2:471, y2:0, lineWidth:1.5}], margin:[0,0,0,12] },
+    { text: '보고서 ID: ' + (data.id ? 'EVIDENCE ' + data.id : '미리보기 · 생성 시 발급'), color:'#b33838', bold:true, margin:[0,0,0,10] },
+    reportFields([['사건·프로젝트', data.project || '미기록'], ['작성자', data.author || '미기록'],
+      ['생성 일시', data.created ? data.created + (data.legacyTime ? ' (시간대 미기록)' : ' (KST)') : '생성 시 기록'], ['설명', data.description || '미기록']]),
+    { text:'수집된 증거 목록', bold:true, fontSize:14, margin:[0,8,0,8] }
+  ];
+  function hash(label, value) {
+    content.push({text:label, bold:true, margin:[0,4,0,2]}, {text:value || '미기록', fontSize:8.5, margin:[0,0,0,6]});
+  }
+  items.forEach((item, index) => {
+    const rows = [['증거 ID', item.id], ['원본 파일명', item.filename || item.name]];
+    if (has('basic')) rows.push(['증거 이름', item.name], ['파일 크기', Number.isFinite(item.size) ? item.size + ' bytes' : '미기록']);
+    if (has('basic') || has('custody')) rows.push(['등록 일시', stamp(item.registeredAt)], ['등록자', item.registeredBy || '미기록']);
+    if (has('metadata')) rows.push(['수집 출처', item.source || '미기록'], ['파일 형식', item.mime || '미기록']);
+    if (has('results')) {
+      const status = item.status || '미검증';
+      rows.push(['검증 상태', status === '일치' ? status : {
+        table: { widths:['auto'], body:[[{text:status, bold:true}]] }
+      }]);
+    }
+    content.push({text:'증거 ' + (index + 1), bold:true, fontSize:12, margin:[0,8,0,4]}, reportFields(rows));
+    if (has('hash')) hash('기준 SHA-256', item.sha256);
+    if (has('results') || has('custody')) {
+      const check = item.lastVerification;
+      if (check) {
+        content.push(reportFields([['검증 일시', stamp(check.completedAt)], ['검증자', check.performedBy || '미기록'], ['결과 설명', check.reason || '미기록']]));
+        hash('검증 시 계산한 SHA-256', check.currentHash);
+      } else content.push({text:'검증 기록: 미기록', margin:[0,4,0,4]});
+    }
+    if (has('custody')) {
+      const entries = localCustodyLines(item);
+      content.push({text:'Chain of Custody · 관리 이력', bold:true, margin:[0,6,0,3]},
+        entries.length ? {ol:entries} : {text:'기록된 관리 이력이 없습니다.'});
+      const anchor = item.custodySnapshot;
+      if (anchor) hash('관리 이력 기준점', typeof anchor === 'string' ? anchor : [anchor.sequenceNo, anchor.eventHash].join(' · '));
+    }
+  });
+  return content;
+}
+
+function previousContent(data, items, formatDate) {
   const id = data.id || '생성 시 발급';
   const content = [{ text: wrap(data.title), bold: true, fontSize: 18, alignment: 'center', margin: [0, 0, 0, 16] }];
   for (const subtitle of [data.project, data.description].filter(Boolean)) {
@@ -73,10 +121,19 @@ export async function createReportPdf(data, items, formatDate) {
     field('생성 일시', data.created ? data.created + (data.legacyTime ? ' (시간대 미기록)' : ' (KST)') : '생성 시 기록'),
     { text: '수집된 증거 목록', bold: true, fontSize: 14, margin: [0, 6, 0, 13] },
     ...items.map(item => evidenceCard(item, data.options, formatDate)));
+  return content;
+}
+
+export async function createReportPdf(data, items, formatDate, localCustodyLines) {
+  if (!resources) resources = Promise.all([loadEngine(), fontBytes('NanumGothic-Regular.ttf'), fontBytes('NanumGothic-Bold.ttf')])
+    .catch(error => { resources = null; throw error; });
+  const [engine, regular, bold] = await resources;
+  const content = location.pathname.startsWith('/page5/') ? page5Content(data, items, formatDate, localCustodyLines) : previousContent(data, items, formatDate);
   if (!items.length) content.push({ text: data.id ? '생성 당시 저장된 증거 상세 정보가 없습니다.' : '선택한 증거가 없습니다.' });
   const definition = { info: { title: data.title, author: data.author || '', subject: data.created || '' },
     pageSize: 'A4', pageMargins: [62, 63, 62, 58], defaultStyle: { font: 'Nanum', fontSize: 9.5, lineHeight: 1.15, color: '#303030' },
-    content, footer: (page, count) => ({ text: 'EVIDENCE ' + (data.id || '미리보기') + (count > 1 ? '   ' + page + ' / ' + count : ''), alignment: 'center', fontSize: 9, margin: [0, 18, 0, 0] }) };
+    content,
+    footer: (page, count) => ({ text: 'EVIDENCE ' + (data.id || '미리보기') + (count > 1 ? '   ' + page + ' / ' + count : ''), alignment: 'center', fontSize: 9, margin: [0, 18, 0, 0] }) };
   const pdf = engine.createPdf(definition, {}, { Nanum: { normal: 'regular.ttf', bold: 'bold.ttf' } }, { 'regular.ttf': regular, 'bold.ttf': bold });
   const stream = pdf.getStream();
   return new Promise((resolve, reject) => {

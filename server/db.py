@@ -211,11 +211,12 @@ def _migration_2_immutable_records(connection: sqlite3.Connection) -> None:
 # Chain of Custody 이벤트 허용 목록 (통합 설계 문서 4장).
 # EVIDENCE_REENCRYPTED는 [결정 필요]라서 아직 넣지 않습니다. 정해지면 새 마이그레이션에서 트리거를 다시 만듭니다.
 # server/custody.py의 EVENT_TYPES와 같은 목록이어야 합니다. (테스트가 둘이 같은지 확인)
-CUSTODY_EVENT_TYPES = (
+CUSTODY_EVENT_TYPES_V3 = (
     "EVIDENCE_REGISTERED", "EVIDENCE_DOWNLOADED", "INTEGRITY_VERIFIED",
     "PERMISSION_GRANTED", "PERMISSION_REVOKED", "ACCESS_DENIED",
     "REPORT_INCLUDED", "PACKAGE_EXPORTED", "PACKAGE_DOWNLOADED", "LEGACY_IMPORTED",
 )
+CUSTODY_EVENT_TYPES = CUSTODY_EVENT_TYPES_V3 + ("EVIDENCE_REMOVED",)
 
 
 def _migration_3_chain_of_custody(connection: sqlite3.Connection) -> None:
@@ -242,7 +243,7 @@ def _migration_3_chain_of_custody(connection: sqlite3.Connection) -> None:
           UNIQUE (evidence_id, sequence_no)
         )""")
 
-    event_types = ", ".join(f"'{name}'" for name in CUSTODY_EVENT_TYPES)  # 코드에 적힌 고정 값만 사용
+    event_types = ", ".join(f"'{name}'" for name in CUSTODY_EVENT_TYPES_V3)
     zero_hash = "0" * 64
     triggers = {
         # 추가만 허용: 수정·삭제 금지
@@ -655,6 +656,22 @@ def _migration_8_login_attempts(connection: sqlite3.Connection) -> None:
         )""")
 
 
+def _migration_9_active_evidence(connection: sqlite3.Connection) -> None:
+    """소유자가 서명된 삭제 기록을 남긴 증거는 활성 목록에서 제외합니다."""
+    event_types = ", ".join(f"'{name}'" for name in CUSTODY_EVENT_TYPES)
+    connection.execute("DROP TRIGGER IF EXISTS custody_check_event_type")
+    connection.execute(f"""CREATE TRIGGER custody_check_event_type BEFORE INSERT ON chain_of_custody
+        WHEN NEW.event_type NOT IN ({event_types})
+        BEGIN SELECT RAISE(ABORT, 'INVALID: chain_of_custody.event_type 값이 허용 목록에 없습니다'); END""")
+    connection.execute("""CREATE UNIQUE INDEX IF NOT EXISTS audit_evidence_removal
+        ON audit(evidence_id) WHERE action = 'evidence_remove'""")
+    connection.execute("""CREATE VIEW IF NOT EXISTS active_evidence AS
+        SELECT e.* FROM evidence e WHERE NOT EXISTS (
+            SELECT 1 FROM audit a WHERE a.evidence_id = e.id
+            AND a.user_id = e.owner_id AND a.action = 'evidence_remove'
+        )""")
+
+
 # (버전 번호, 마이그레이션 함수). 번호는 1부터 빈칸 없이 올라갑니다.
 MIGRATIONS: list[tuple[int, Callable[[sqlite3.Connection], None]]] = [
     (1, _migration_1_base_schema),
@@ -665,6 +682,7 @@ MIGRATIONS: list[tuple[int, Callable[[sqlite3.Connection], None]]] = [
     (6, _migration_6_reports),
     (7, _migration_7_packages),
     (8, _migration_8_login_attempts),
+    (9, _migration_9_active_evidence),
 ]
 SCHEMA_VERSION = MIGRATIONS[-1][0]
 

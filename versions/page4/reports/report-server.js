@@ -1,11 +1,20 @@
 // Authenticated report API. Browser-only reports use the existing demo workflow.
 export const draftOptions = ['basic', 'metadata', 'hash', 'results'];
+if (location.pathname.startsWith('/page5/')) draftOptions.push('custody');
 
 export function reportUrl(page, id) {
   return `report_${page}.html?report=${encodeURIComponent(id)}`;
 }
 
 function reportPath(id) { return '/api/reports/' + encodeURIComponent(id); }
+
+export async function previewPdf({ title, project, description, selected, options }) {
+  const response = await window.EvidenceApi.request('/api/reports/preview', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title, project, description, selected, options })
+  });
+  return response.blob();
+}
 
 function checkedReport(report, expectedId) {
   if (typeof report?.id !== 'string' || !report.id || (expectedId && report.id !== expectedId) ||

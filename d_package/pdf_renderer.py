@@ -46,7 +46,7 @@ def _template_only_fetcher(urls):
     return TemplateOnlyFetcher()
 
 
-def render_report_pdf(bundle: dict) -> bytes:
+def render_report_pdf(bundle: dict, *, custody_events=None, preview=False) -> bytes:
     """ReportRenderBundle v1을 받아 PDF 바이트를 돌려준다.
 
     형식 오류는 ReportBundleError, 템플릿·PDF 도구 실패는 PdfRenderError.
@@ -55,7 +55,7 @@ def render_report_pdf(bundle: dict) -> bytes:
 
     # 예외 메시지에 입력값이 섞일 수 있어 고정 메시지로 바꾸고 원인 연결을 끊는다
     try:
-        html = _env.get_template(TEMPLATE_NAME).render(**bundle)
+        html = _env.get_template(TEMPLATE_NAME).render(**bundle, custody_events=custody_events or {}, preview=preview)
     except Exception:  # noqa: BLE001 - 모든 실패를 고정 메시지 PdfRenderError로 통일
         raise PdfRenderError('보고서 템플릿 렌더링 실패') from None
 

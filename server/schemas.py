@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 # 로그인: 이메일과 비밀번호
@@ -29,6 +29,10 @@ class PasswordChange(BaseModel):
 # 프로필 수정: 이름
 class ProfileUpdate(BaseModel):
     name: str
+
+
+class EvidenceRemoval(BaseModel):
+    ids: list[str] = Field(min_length=1)
 
 
 # 공유 추가·수정 (5단계, A 화면 app.js showShares가 보내는 모양 그대로)

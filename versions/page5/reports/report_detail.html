@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>보고서 상세 | CredOc</title>
+  <link rel="stylesheet" href="app.css?v=page5-original-1">
+  <link rel="stylesheet" href="report.css?v=operation-feedback-1">
+  <link rel="stylesheet" href="report-packages.css?v=operation-feedback-1">
+  <link rel="stylesheet" href="responsive.css">
+  <link rel="stylesheet" href="page4-workspace.css">
+  <link rel="stylesheet" href="page4-details.css">
+  <link rel="stylesheet" href="report-page4.css?v=report-custody-2">
+  <link rel="stylesheet" href="page5-report-detail.css">
+  <script defer src="navigation.js"></script>
+  <script defer src="app.js?v=page5-original-1"></script>
+  <script defer src="report-packages.js?v=operation-feedback-1"></script>
+  <script defer src="report.js?v=report-custody-2"></script>
+</head>
+<body data-report-page="detail" class="layout-page page4-workspace page5-report-detail">
+  <header class="workspace-sidebar">
+    <a class="workspace-brand" href="index_home.html" aria-label="CredOc 서비스 홈">
+      <img src="assets/brand/credoc-wordmark.svg" width="132" height="28" alt="CredOc">
+      <span>디지털 증거 플랫폼</span>
+    </a>
+    <nav class="workspace-menu" aria-label="주 메뉴">
+      <a href="Dashboard.html">대시보드</a>
+      <a href="evidence.html">증거 관리</a>
+      <a href="verification.html">검증</a>
+      <a href="report.html" aria-current="location">보고서</a>
+      <a href="mypage.html">My page</a>
+    </nav>
+  </header>
+
+  <div class="report-shell layout-shell">
+    <main class="report-main layout-section">
+      <section data-report-screen="detail" class="rp-screen">
+        <a class="page5-report-back" href="report.html">‹ 보고서 목록</a>
+        <header class="page5-report-heading">
+          <div class="page5-report-reference">
+            <span class="page5-report-glyph"><img src="assets/brand/p5-report.svg" width="24" height="24" alt=""></span>
+            <div><h1 data-report-value="title"></h1><p><span data-report-value="id"></span> <span class="page5-report-status" data-report-value="status"></span></p></div>
+          </div>
+          <div class="rp-actions">
+            <button class="report-action" type="button" data-report-download>PDF 다운로드</button>
+            <button class="report-action" type="button" data-report-delete>보고서 삭제</button>
+          </div>
+        </header>
+        <dl class="page5-report-meta">
+          <div><dt>작성자</dt><dd data-report-value="author"></dd></div>
+          <div><dt data-report-value="created-label"></dt><dd data-report-value="created"></dd></div>
+          <div><dt>포함 증거</dt><dd data-report-value="count"></dd></div>
+          <div><dt>사건 또는 프로젝트명</dt><dd data-report-value="project"></dd></div>
+        </dl>
+        <div class="page5-report-columns">
+          <div class="page5-report-evidence">
+            <section class="page5-report-card">
+              <h2>포함 증거 <small data-report-value="count"></small></h2>
+              <div class="rp-evidence-grid" data-report-detail-evidence-list></div>
+            </section>
+            <section class="page5-report-card rp-custody" data-report-option-section="custody">
+              <h2>Chain of Custody <small>관리 이력</small></h2>
+              <ul data-report-custody-events></ul>
+              <p role="status" data-report-custody-empty>이 보고서에는 증거 수집·처리 이력이 기록되어 있지 않습니다.</p>
+            </section>
+          </div>
+          <aside class="page5-report-sidebar">
+            <section class="page5-report-card" aria-labelledby="page5-checks">
+              <h2 id="page5-checks">검증 결과 요약</h2>
+              <dl class="page5-report-summary">
+                <div data-tone="match"><dt>일치</dt><dd data-report-value="summary-match"></dd></div>
+                <div data-tone="pending"><dt>미검증</dt><dd data-report-value="summary-pending"></dd></div>
+                <div data-tone="mismatch"><dt>불일치</dt><dd data-report-value="summary-mismatch"></dd></div>
+                <div data-tone="unavailable"><dt>검증 불가</dt><dd data-report-value="summary-unavailable"></dd></div>
+              </dl>
+            </section>
+            <section class="report-packages page5-report-card" aria-labelledby="package-title" data-report-packages hidden>
+              <h2 id="package-title"><span class="page5-package-glyph"><img src="assets/brand/p5-package.svg" width="18" height="18" alt=""></span> 증거 패키지</h2>
+              <p>이 보고서에 포함된 증거 원본, 보고서 PDF, 검증·관리 이력을 ZIP 파일로 묶습니다.</p>
+              <div class="page5-archive-files"><code>report.pdf</code><code>manifest.json</code><code>files/</code><code>custody.json</code></div>
+              <div class="package-actions">
+                <button class="package-button" type="button" data-package-create disabled>패키지 생성</button>
+                <label data-package-chooser hidden>다운로드할 패키지<select aria-label="다운로드할 패키지"></select></label>
+                <button class="package-button" type="button" data-package-download disabled>ZIP 다운로드</button>
+              </div>
+              <p role="status" aria-live="polite"></p>
+            </section>
+          </aside>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

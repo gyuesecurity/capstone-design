@@ -25,7 +25,7 @@ from __future__ import annotations
 
 CONTENT_SECURITY_POLICY = (
     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-    "img-src 'self' data:; font-src 'self' https://fonts.gstatic.com; frame-src 'self' blob:; "
+    "font-src 'self' https://fonts.gstatic.com; "
     "connect-src 'self'; object-src 'none'; "
     "base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
 )
@@ -36,6 +36,8 @@ COMMON_HEADERS = (
     (b"permissions-policy", b"camera=(), microphone=(), geolocation=()"),
 )
 DOCS_PATHS = ("/docs", "/redoc")  # /docs/oauth2-redirect 포함
+IMAGE_UPLOAD_PAGES = {"/evidence_img.html", "/page4/evidence_img.html", "/page5/evidence_img.html"}
+MEDIA_UPLOAD_PAGES = {"/evidence_video.html", "/page4/evidence_video.html", "/page5/evidence_video.html"}
 
 
 class SecurityHeadersMiddleware:
@@ -49,7 +51,11 @@ class SecurityHeadersMiddleware:
         path = scope.get("path", "")
         extra = list(COMMON_HEADERS)
         if not path.startswith(DOCS_PATHS):
-            extra.append((b"content-security-policy", CONTENT_SECURITY_POLICY.encode()))
+            images = "'self' data: blob:" if path in IMAGE_UPLOAD_PAGES else "'self' data:"
+            media = "'self' blob:" if path in MEDIA_UPLOAD_PAGES else "'self'"
+            frames = "https: http:" if path == "/page5/evidence_url.html" else "'self' blob:"
+            policy = f"{CONTENT_SECURITY_POLICY}; img-src {images}; media-src {media}; frame-src {frames}"
+            extra.append((b"content-security-policy", policy.encode()))
         if scope.get("scheme") == "https":
             extra.append((b"strict-transport-security", b"max-age=31536000; includeSubDomains"))
         if path.startswith("/api/"):

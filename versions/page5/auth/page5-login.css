@@ -1,0 +1,25 @@
+.auth-page.page5-login {
+  --evidence-blue: #1d2e3c;
+  --evidence-surface: #f0f1ee;
+  position: relative;
+  padding-block: 86px 42px;
+}
+.page5-login-header {
+  position: absolute; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 31px clamp(20px, 3.34vw, 48px);
+}
+.page5-login-header a { display: inline-flex; align-items: center; gap: 7px; color: #50616a; font-size: 14px; text-decoration: none; }
+.auth-page.page5-login .auth-card--login { width: min(100%, 520px); min-height: 0; padding: 38px clamp(23px, 3.4vw, 48px) 40px; border-radius: 20px; box-shadow: none; }
+.page5-login .auth-card--login .auth-heading h1 { font-size: 30px; line-height: 1.28; }
+.page5-login .auth-card--login .auth-heading p { margin-top: 6px; font-size: 14px; }
+.page5-login .auth-card--login form { margin-top: 25px; }
+.page5-login .auth-card--login .auth-fields { gap: 14px; }
+.page5-login .auth-input input { height: 45px; padding-inline: 39px; border-radius: 8px; }
+.page5-input-icon { position: absolute; inset-inline-start: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.page5-password-visibility { position: absolute; inset-inline-end: 4px; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 5px; background: transparent; cursor: pointer; }
+.page5-password-visibility[aria-pressed="true"] { background: #e8edeb; }
+.page5-login-divider { display: flex; align-items: center; gap: 12px; margin: 19px 0 16px; color: #657077; font-size: 12px; }
+.page5-login-divider::before, .page5-login-divider::after { content: ""; flex: 1; height: 1px; background: #dce1df; }
+.auth-page.page5-login .page5-demo-link { display: flex; min-height: 48px; align-items: center; justify-content: center; padding: 8px; border: 1px solid #d7ddda; border-radius: 9px; color: #22313e; font-weight: 700; text-decoration: none; }
+.page5-demo-link:hover { background: #f6f7f5; }
+@media (max-width: 560px) { .page5-login-header { padding-block: 20px; } .auth-page.page5-login .auth-card--login { padding-block: 26px; } }

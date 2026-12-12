@@ -1,4 +1,4 @@
-"""Public URL maps and portable static exports for both web versions."""
+"""Public URL maps and portable static exports for the web versions."""
 
 from pathlib import Path
 from shutil import copy2
@@ -10,14 +10,16 @@ FEATURES = (
     "evidence-management", "verification", "reports", "shared",
 )
 ASSET_FOLDERS = {"auth": "assets/auth", "reports": "assets/report"}
+WEB_VERSIONS = ("previous", "page4", "page5")
 
 
 def public_files(version: str = "previous") -> dict[str, Path]:
     """Index feature files by the URLs used by existing links and bookmarks."""
-    if version not in ("previous", "page4"):
+    if version not in WEB_VERSIONS:
         raise ValueError(f"Unknown web version: {version}")
     source_root = ROOT / "versions" / version
-    files = {}
+    # Page 5 reuses completed flows from Page 4 and supplies its own screen overrides.
+    files = public_files("page4") if version == "page5" else {}
     seen = set()
 
     def register(url: str, source: Path) -> None:
@@ -33,15 +35,17 @@ def public_files(version: str = "previous") -> dict[str, Path]:
 
     for feature in FEATURES:
         folder = source_root / feature
+        if version == "page5" and not folder.is_dir():
+            continue
         for source in folder.iterdir():
             if source.suffix.lower() in {".html", ".css", ".js"}:
                 register(source.name, source)
-        if feature in ASSET_FOLDERS:
+        if feature in ASSET_FOLDERS and (folder / "assets").is_dir():
             for source in (folder / "assets").iterdir():
                 url = f"{ASSET_FOLDERS[feature]}/{source.name}"
                 if source.suffix.lower() in {".svg", ".ttf", ".txt"} or url == "assets/report/pdfmake.min.js":
                     register(url, source)
-    if version == "page4":
+    if version in ("page4", "page5"):
         register("assets/auth/NotoSansKR-UI.woff", source_root / "auth/assets/NotoSansKR-UI.woff")
         for folder, prefix in (("shared/assets/brand", "brand"), ("evidence-collection/assets", "evidence")):
             for source in (source_root / folder).glob("*.svg"):
@@ -78,5 +82,5 @@ def export_static(version: str = "previous") -> Path:
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("version", choices=("previous", "page4"), nargs="?", default="previous")
+    parser.add_argument("version", choices=WEB_VERSIONS, nargs="?", default="previous")
     print(export_static(parser.parse_args().version))

@@ -144,7 +144,7 @@
         if (!isAudio) metadata.resolution.textContent = "브라우저에서 확인할 수 없음";
         badge.textContent = "파일 선택 완료 · 미리보기 지원 안 됨";
         summary.textContent = `${sizeLabel(file.size)} · ${extension}`;
-        showMessage("이 브라우저에서 미리보기를 재생할 수 없습니다. 파일 형식을 확인하거나 다른 브라우저에서 열어 주세요. 원본 파일은 그대로 등록할 수 있습니다.");
+        showMessage("이 파일은 현재 브라우저에서 재생할 수 없습니다. 원본 파일은 그대로 등록할 수 있습니다.");
       }
 
       try {
@@ -158,6 +158,10 @@
           summary.textContent = `${sizeLabel(file.size)} · ${extension} · ${durationLabel(player.duration)}`;
           player.hidden = false;
           badge.textContent = "✓ 파일 선택 완료 · 등록 대기";
+          if (!isAudio && !player.videoWidth) {
+            badge.textContent = "파일 선택 완료 · 음성 미리보기";
+            showMessage("표시할 수 있는 영상 트랙이 없어 음성만 미리보기합니다. 원본 파일은 그대로 등록할 수 있습니다.");
+          }
           player.addEventListener("error", previewUnavailable);
           removePlaybackError = () => player.removeEventListener("error", previewUnavailable);
         } else {

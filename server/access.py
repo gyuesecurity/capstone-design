@@ -57,7 +57,7 @@ def access_dict(connection: sqlite3.Connection, row: sqlite3.Row, user: Mapping)
 
 def viewable_evidence(connection: sqlite3.Connection, user: Mapping, evidence_id: str) -> tuple[sqlite3.Row, dict]:
     """볼 수 있는 증거 1건과 그 access. 없거나 VIEW 권한이 없으면 404"""
-    row = connection.execute("SELECT * FROM evidence WHERE id = ?", (evidence_id,)).fetchone()
+    row = connection.execute("SELECT * FROM active_evidence WHERE id = ?", (evidence_id,)).fetchone()
     access = access_dict(connection, row, user) if row is not None else None
     if access is None:
         raise HTTPException(404, "증거를 찾을 수 없습니다.")

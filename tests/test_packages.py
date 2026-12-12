@@ -23,7 +23,7 @@ from unittest import mock
 
 import httpx
 
-from server import custody, main, packages
+from server import audit, custody, main, packages
 from server.crypto import KeyUnavailableError
 from tests.test_reports import TEST_PASSWORD, tiny_pdf
 
@@ -40,7 +40,7 @@ class PackageTests(unittest.IsolatedAsyncioTestCase):
         self.ev1 = await self.upload("채팅 캡처.txt", b"first evidence")
         self.ev2 = await self.upload("메모:2|.txt", b"second evidence")
         self.verification = (await self.client.post(f"/api/evidence/{self.ev1}/verify", headers=self.owner)).json()["result"]
-        self.renderer = mock.patch("server.reports.render_report_pdf", side_effect=lambda bundle: tiny_pdf(bundle["reportId"]))
+        self.renderer = mock.patch("server.reports.render_report_pdf", side_effect=lambda bundle, **context: tiny_pdf(bundle["reportId"]))
         self.renderer.start()
         self.report = await self.make_report([self.ev1, self.ev2])
 
@@ -196,7 +196,8 @@ class PackageTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(chain["events"]), chain["snapshot"]["sequenceNo"])
 
         # 저장 파일은 읽기 전용, .part 없음
-        self.assertEqual(self.package_file(package["id"]).stat().st_mode & 0o777, 0o400)
+        expected_mode = 0o444 if os.name == "nt" else 0o400
+        self.assertEqual(self.package_file(package["id"]).stat().st_mode & 0o777, expected_mode)
         self.assertFalse(any(name.endswith(".part") for name in self.counts()["files"]))
 
     async def test_list_is_newest_first_and_owner_only(self):
@@ -215,6 +216,54 @@ class PackageTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.client.post("/api/packages", json={"reportId": self.report["id"]})).status_code, 401)
 
     # ---------------------------------------------------------------- 권한
+
+    async def test_folder_evidence_removal_is_atomic_and_preserves_history(self):
+        await self.share(self.ev1, download=True)
+        foreign = await self.upload("shared.txt", b"another owner", self.friend)
+        package_id = (await self.create()).json()["id"]
+        ciphertext = self.stored_path(self.ev1).read_bytes()
+        selected = [self.ev1, self.ev2]
+
+        async def remove(ids, headers):
+            return await self.client.post("/api/evidence/remove", headers=headers, json={"ids": ids})
+
+        self.assertEqual((await remove([self.ev2, "missing"], self.owner)).status_code, 404)
+        self.assertEqual((await remove([foreign, self.ev1], self.friend)).status_code, 403)
+        for evidence_id, headers in ((self.ev2, self.owner), (foreign, self.friend)):
+            self.assertEqual((await self.client.get(f"/api/evidence/{evidence_id}", headers=headers)).status_code, 200)
+
+        for batch in ([self.ev1, self.ev1, self.ev2], selected):
+            response = await remove(batch, self.owner)
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json()["removed"], selected)
+
+        for headers in (self.owner, self.friend):
+            for scope in ("owned", "shared", "all"):
+                rows = (await self.client.get(f"/api/evidence?scope={scope}", headers=headers)).json()
+                self.assertTrue(set(selected).isdisjoint(row["id"] for row in rows))
+            for suffix in ("", "/download", "/shares", "/custody", "/custody/verify"):
+                response = await self.client.get(f"/api/evidence/{self.ev1}{suffix}", headers=headers)
+                self.assertEqual(response.status_code, 404)
+            self.assertEqual((await self.client.post(f"/api/evidence/{self.ev1}/verify", headers=headers)).status_code, 404)
+
+        self.assertEqual((await self.client.post("/api/reports", headers=self.owner, json={
+            "title": "Removed evidence", "selected": selected, "options": ["basic"]})).status_code, 404)
+        for suffix in ("", "/download"):
+            response = await self.client.get(f"/api/reports/{self.report['id']}{suffix}", headers=self.owner)
+            self.assertEqual(response.status_code, 200)
+        self.assertEqual((await self.create()).status_code, 403)
+        response = await self.client.get(f"/api/packages/{package_id}/download", headers=self.owner)
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.stored_path(self.ev1).read_bytes(), ciphertext)
+        with closing(self.raw()) as connection:
+            for evidence_id in selected:
+                events = self.events(evidence_id)
+                self.assertEqual(sum(event["event_type"] == "EVIDENCE_REMOVED" for event in events), 1)
+                self.assertEqual(custody.verify_chain(events), [])
+                count = connection.execute("SELECT COUNT(*) FROM audit WHERE action = 'evidence_remove' AND evidence_id = ?",
+                                           (evidence_id,)).fetchone()[0]
+                self.assertEqual(count, 1)
+            self.assertEqual(set(audit.audit_integrity(connection, self.app.state.storage, self.owner_id).values()), {"VALID"})
 
     async def test_shared_evidence_needs_download(self):
         await self.share(self.ev1, download=False)
@@ -292,7 +341,9 @@ class PackageTests(unittest.IsolatedAsyncioTestCase):
                          (before["evidence_packages"], before["evidence_package_items"], before["files"], before["audit"]))
 
     async def test_missing_first_original_stops_before_others(self):
-        self.stored_path(self.ev1).unlink()
+        original = self.stored_path(self.ev1)
+        original.chmod(0o600)
+        original.unlink()
         ev2_count = len(self.events(self.ev2))
         response = await self.create()
         self.assertEqual((response.status_code, response.json()["detail"]), (409, packages.FILE_PROBLEM))

@@ -124,7 +124,7 @@ def _lacking_download(connection: sqlite3.Connection, user, evidence_ids: list[s
     """다운로드 권한이 없는 증거 목록 [(증거 ID, 볼 권한은 있는지)]"""
     lacking = []
     for evidence_id in evidence_ids:
-        row = connection.execute("SELECT * FROM evidence WHERE id = ?", (evidence_id,)).fetchone()
+        row = connection.execute("SELECT * FROM active_evidence WHERE id = ?", (evidence_id,)).fetchone()
         access = access_dict(connection, row, user) if row is not None else None
         if access is None:
             lacking.append((evidence_id, False))

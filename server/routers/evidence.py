@@ -40,9 +40,9 @@ from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 
 from .. import config
-from ..access import access_dict, deny, viewable_evidence
+from ..access import OWNER, access_dict, deny, viewable_evidence
 from ..audit import append_audit
-from ..config import ALLOWED_EXTENSIONS, CHUNK_SIZE
+from ..config import CHUNK_SIZE, EXTENSIONS_BY_KIND, KIND_BY_EXTENSION
 from ..crypto import (
     AuthenticationFailedError,
     CryptoInternalError,
@@ -53,6 +53,7 @@ from ..crypto import (
 )
 from ..custody import append_event
 from ..db import Storage, get_storage, write_transaction
+from ..schemas import EvidenceRemoval
 from ..security import current_user, utc_now
 from ..serializers import evidence_dict, verification_dict
 from ..stored_evidence import (
@@ -86,7 +87,7 @@ def stored_file(storage: Storage, row: sqlite3.Row) -> Path:
 # 파일을 다 쓴 뒤에 DB에 기록하고, 실패하면 저장하던 파일을 지웁니다.
 @router.post("/api/evidence", status_code=201)
 async def upload_evidence(
-    file: UploadFile = File(...), name: str = Form(""), kind: str = Form("파일"),
+    file: UploadFile = File(...), name: str = Form(""), kind: str | None = Form(None),
     source: str = Form("직접 수집"), description: str = Form(""), memo: str = Form(""),
     user: sqlite3.Row = Depends(current_user),
     storage: Storage = Depends(get_storage),
@@ -95,8 +96,12 @@ async def upload_evidence(
     if not filename or any(ord(char) < 32 for char in filename) or len(filename) > 255:
         raise HTTPException(422, "파일명을 확인해 주세요.")
     extension = Path(filename).suffix.lower()
-    if extension not in ALLOWED_EXTENSIONS:
+    file_kind = KIND_BY_EXTENSION.get(extension)
+    if file_kind is None:
         raise HTTPException(415, "허용되지 않은 파일 형식입니다.")
+    kind = (kind or "").strip() or file_kind
+    if kind in EXTENSIONS_BY_KIND and kind != file_kind:
+        raise HTTPException(415, f"이 파일은 {file_kind} 증거에서 등록해 주세요.")
     if len(name) > 200 or len(kind) > 50 or len(source) > 200 or len(description) > 4000 or len(memo) > 4000:
         raise HTTPException(422, "입력 길이를 확인해 주세요.")
     # 빈 파일·형식 위장 거부 (B 코드와 같은 순서·문구). 앞부분 1바이트를 더 읽어 "파일이 더 긴지"도 압니다.
@@ -170,9 +175,9 @@ async def upload_evidence(
 _SHARED_IDS = """SELECT evidence_id FROM evidence_permissions
                  WHERE user_id = ? AND permission = 'VIEW' AND revoked_at IS NULL"""
 _SCOPE_QUERIES = {
-    "owned": ("SELECT * FROM evidence WHERE owner_id = ? ORDER BY registered_at DESC", 1),
-    "shared": (f"SELECT * FROM evidence WHERE id IN ({_SHARED_IDS}) ORDER BY registered_at DESC", 1),
-    "all": (f"SELECT * FROM evidence WHERE owner_id = ? OR id IN ({_SHARED_IDS}) ORDER BY registered_at DESC", 2),
+    "owned": ("SELECT * FROM active_evidence WHERE owner_id = ? ORDER BY registered_at DESC", 1),
+    "shared": (f"SELECT * FROM active_evidence WHERE id IN ({_SHARED_IDS}) ORDER BY registered_at DESC", 1),
+    "all": (f"SELECT * FROM active_evidence WHERE owner_id = ? OR id IN ({_SHARED_IDS}) ORDER BY registered_at DESC", 2),
 }
 
 
@@ -184,6 +189,33 @@ def list_evidence(scope: str = "owned", user: sqlite3.Row = Depends(current_user
     with closing(storage.connect()) as connection:
         rows = connection.execute(sql, (user["id"],) * user_params).fetchall()
         return [evidence_dict(connection, row, access_dict(connection, row, user)) for row in rows]
+
+
+@router.post("/api/evidence/remove")
+def remove_evidence(payload: EvidenceRemoval, user: sqlite3.Row = Depends(current_user), storage: Storage = Depends(get_storage)):
+    """소유한 증거를 한 번에 활성 목록에서 삭제합니다. 보존 기록과 원본은 유지합니다."""
+    ids = list(dict.fromkeys(payload.ids))
+    denied = None
+    with closing(storage.connect()) as connection, write_transaction(connection):
+        for evidence_id in ids:
+            row = connection.execute("SELECT owner_id FROM evidence WHERE id = ?", (evidence_id,)).fetchone()
+            if row is None:
+                raise HTTPException(404, "증거를 찾을 수 없습니다.")
+            if row["owner_id"] != user["id"]:
+                viewable_evidence(connection, user, evidence_id)
+                denied = evidence_id
+                break
+        if denied is None:
+            for evidence_id in ids:
+                if not connection.execute("SELECT 1 FROM active_evidence WHERE id = ?", (evidence_id,)).fetchone():
+                    continue
+                append_audit(connection, storage, user["id"], "evidence_remove", evidence_id)
+                # 관리 이력이 없는 구버전 증거에는 첫 등록 이벤트를 소급해 만들지 않습니다.
+                if connection.execute("SELECT 1 FROM chain_of_custody WHERE evidence_id = ? LIMIT 1", (evidence_id,)).fetchone():
+                    append_event(connection, evidence_id, "EVIDENCE_REMOVED", user)
+    if denied is not None:
+        deny(storage, denied, user, OWNER, "증거는 소유자만 삭제할 수 있습니다.")
+    return {"removed": ids}
 
 
 # 증거 상세 (읽기만 함). 소유자이거나 VIEW 권한이 있으면 볼 수 있습니다.

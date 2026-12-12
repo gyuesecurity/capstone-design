@@ -21,7 +21,7 @@
       share_update: "공유 권한 저장", share_revoke: "공유 해제",
       report_create: "보고서 생성", report_download: "보고서 PDF 다운로드",
       package_create: "증거 패키지 생성", package_download: "증거 패키지 다운로드",
-      upload: "증거 등록", download: "원본 파일 다운로드",
+      upload: "증거 등록", download: "원본 파일 다운로드", evidence_remove: "증거 목록에서 삭제",
       "verify:MATCH": "무결성 검증 · 일치", "verify:MISMATCH": "무결성 검증 · 불일치",
       "verify:UNAVAILABLE": "무결성 검증 · 검증 불가",
       profile_update: "프로필 이름 수정", password_change: "비밀번호 변경"
@@ -42,8 +42,9 @@
     }
     shown.forEach(item => {
       const row = document.createElement("li");
-      const content = document.createElement(item.evidenceId ? "a" : "div");
-      if (item.evidenceId) content.href = `evidence.html?id=${encodeURIComponent(item.evidenceId)}`;
+      const linkEvidence = item.evidenceId && item.action !== "evidence_remove";
+      const content = document.createElement(linkEvidence ? "a" : "div");
+      if (linkEvidence) content.href = `evidence.html?id=${encodeURIComponent(item.evidenceId)}`;
       const title = document.createElement("strong");
       title.textContent = activityTitle(item);
       const code = document.createElement("small");

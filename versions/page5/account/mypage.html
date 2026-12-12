@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My page | CredOc</title>
+  <link rel="stylesheet" href="app.css?v=page5-original-1">
+  <link rel="stylesheet" href="responsive.css">
+  <link rel="stylesheet" href="page4-workspace.css">
+  <link rel="stylesheet" href="page5-account.css">
+  <script src="app.js?v=page5-original-1" defer></script>
+  <script src="page5-account.js" defer></script>
+</head>
+<body class="layout-page page4-workspace page5-account">
+  <header class="workspace-sidebar">
+    <a class="workspace-brand" href="index_home.html" aria-label="CredOc 서비스 홈">
+      <img src="assets/brand/credoc-wordmark.svg" width="132" height="28" alt="CredOc">
+      <span>디지털 증거 플랫폼</span>
+    </a>
+    <nav class="workspace-menu" aria-label="주 메뉴">
+      <a href="Dashboard.html">대시보드</a>
+      <a href="evidence.html">증거 관리</a>
+      <a href="verification.html">검증</a>
+      <a href="report.html">보고서</a>
+      <a href="mypage.html" aria-current="page">My page</a>
+    </nav>
+  </header>
+  <div class="layout-shell">
+    <main class="page5-account-main">
+      <header><h1>My page</h1><p>계정 정보와 보안 설정을 관리하세요.</p></header>
+      <p class="page5-account-status" data-page5-account-status role="status" hidden></p>
+      <div class="page5-account-layout">
+        <aside class="page5-account-menu page5-account-card">
+          <div class="page5-account-identity">
+            <span data-page5-account-avatar aria-hidden="true">—</span>
+            <div><strong data-page5-account-name>불러오는 중</strong><small data-page5-account-email>—</small></div>
+          </div>
+          <nav aria-label="계정 메뉴">
+            <a href="#account-info" aria-current="location"><img src="assets/brand/p5-account.svg" width="16" height="16" alt="">계정 정보</a>
+            <a href="profile_edit.html"><img src="assets/brand/p5-edit.svg" width="16" height="16" alt="">프로필 수정</a>
+            <a href="password_change.html"><img src="assets/brand/p5-password.svg" width="16" height="16" alt="">비밀번호 변경</a>
+            <a href="logout_confirm.html"><img src="assets/brand/p5-logout.svg" width="16" height="16" alt="">로그아웃</a>
+          </nav>
+        </aside>
+        <div class="page5-account-content">
+          <section id="account-info" class="page5-account-card page5-account-profile" aria-labelledby="page5-account-title">
+            <div class="page5-account-identity">
+              <span data-page5-account-avatar aria-hidden="true">—</span>
+              <div>
+                <h2 id="page5-account-title" data-page5-account-name>불러오는 중</h2>
+                <small data-page5-account-email>—</small>
+                <p class="page5-account-facts">
+                  <span>가입일 <time data-page5-account-created>—</time></span>
+                  <span>등록한 증거 <strong data-page5-account-evidence>—</strong></span>
+                  <span>생성한 보고서 <strong data-page5-account-reports>—</strong></span>
+                </p>
+              </div>
+            </div>
+            <a class="page5-account-edit" href="profile_edit.html"><img src="assets/brand/p5-edit.svg" width="16" height="16" alt="">프로필 수정</a>
+          </section>
+          <div class="page5-account-panels">
+            <section class="page5-account-card" aria-labelledby="page5-login-history">
+              <div class="page5-account-section-head">
+                <h2 id="page5-login-history">로그인 기록</h2>
+                <button type="button" data-page5-login-toggle aria-controls="page5-login-records" aria-expanded="false" hidden>전체 보기 ›</button>
+              </div>
+              <ul id="page5-login-records" data-page5-login-records></ul>
+              <p class="page5-account-note">기억나지 않는 로그인 기록이 있으면 비밀번호를 변경하세요.</p>
+            </section>
+            <section class="page5-account-card page5-sharing" aria-labelledby="page5-sharing-title">
+              <h2 id="page5-sharing-title">공유 현황</h2>
+              <a href="evidence.html?scope=owned"><img src="assets/brand/p5-shared-out.svg" width="16" height="16" alt=""><span><strong>내가 공유한 증거</strong><small>증거 상세의 공유 관리에서 확인</small></span><span aria-hidden="true">›</span></a>
+              <a href="evidence.html?scope=shared"><img src="assets/brand/p5-shared-in.svg" width="16" height="16" alt=""><span><strong>공유받은 증거 <span data-page5-account-shared></span></strong><small>공유받은 증거 목록 보기</small></span><span aria-hidden="true">›</span></a>
+            </section>
+          </div>
+          <section class="page5-account-card" aria-labelledby="page5-terms-title">
+            <div class="page5-account-section-head"><h2 id="page5-terms-title">약관 동의 내역</h2><a href="signup_terms.html">약관 전문 보기 ›</a></div>
+            <ul class="page5-account-terms">
+              <li><span><small>필수</small> 서비스 이용약관</span><span>동의 시각 기록 없음</span></li>
+              <li><span><small>필수</small> 개인정보 수집 및 이용</span><span>동의 시각 기록 없음</span></li>
+              <li><span><small>선택</small> 마케팅 정보 수신</span><span>동의 기록 없음</span></li>
+            </ul>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

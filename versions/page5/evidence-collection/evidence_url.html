@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>URL 수집 | CredOc</title>
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="page4-workspace.css">
+  <link rel="stylesheet" href="evidence-collection.css?v=url-preview-1">
+  <script src="registration-steps.js" defer></script>
+  <script src="app.js?v=url-preview-1" defer></script>
+</head>
+<body class="layout-page page4-workspace registration-page">
+<header class="workspace-sidebar">
+  <a class="workspace-brand" href="index_home.html" aria-label="CredOc 서비스 홈">
+    <img src="assets/brand/credoc-wordmark.svg" width="132" height="28" alt="CredOc">
+    <span>디지털 증거 플랫폼</span>
+  </a>
+  <nav class="workspace-menu" aria-label="주 메뉴">
+    <a href="Dashboard.html">대시보드</a>
+    <a href="evidence.html" aria-current="location">증거 관리</a>
+    <a href="verification.html">검증</a>
+    <a href="report.html">보고서</a>
+    <a href="mypage.html">My page</a>
+  </nav>
+</header>
+  <div class="layout-shell">
+    <main class="reg-main reg-url">
+      <nav class="reg-breadcrumb" aria-label="현재 위치">
+        <a href="evidence.html">증거 관리</a><span aria-hidden="true">›</span>
+        <a href="chose_evidence.html">증거 등록</a><span aria-hidden="true">›</span><span aria-current="page">URL 수집</span>
+      </nav>
+      <header class="reg-intro"><h1>URL 수집</h1><p>주소를 입력해 웹페이지를 미리 보세요.</p></header>
+      <div data-registration-steps></div>
+      <section class="reg-panel reg-address">
+        <div class="reg-panel-title"><h2>수집할 웹페이지 URL</h2></div>
+        <div><label class="reg-sr" for="registration-url">웹페이지 URL</label>
+          <input type="url" id="registration-url" data-evidence-field="url" name="url" placeholder="https://example.com/notice/2026-1106" autocomplete="url" required>
+          <button type="button" class="reg-button reg-primary" data-registration-primary>주소 확인</button></div>
+      </section>
+      <section class="reg-panel reg-web-preview">
+        <div class="reg-panel-title"><h2>웹페이지 미리보기</h2><a data-url-open hidden target="_blank" rel="noopener noreferrer">원본 새 탭에서 열기 ↗</a></div>
+        <div class="reg-browser url-browser">
+          <div class="reg-browser-bar"><span aria-hidden="true">● ● ●</span><strong data-url-checked>주소 입력 대기</strong></div>
+          <p class="url-empty" data-url-empty>주소를 입력하고 ‘주소 확인’을 누르면 이곳에 웹페이지가 표시됩니다.</p>
+          <iframe title="입력한 웹페이지 미리보기" data-url-preview credentialless sandbox="allow-scripts" referrerpolicy="no-referrer" hidden></iframe>
+        </div>
+        <p class="reg-footnote">사이트가 미리보기를 제한하면 원본을 새 탭에서 확인하세요.</p>
+      </section>
+      <div>
+        <section class="reg-panel reg-information">
+          <div class="reg-panel-title"><h2>증거 정보</h2></div>
+
+          <div class="reg-fields reg-fields-stack">
+            <div class="reg-field"><label for="registration-name">증거 이름</label><input type="text" data-evidence-field="name" id="registration-name" name="name" placeholder="공지 페이지"></div>
+            <div class="reg-field"><label for="registration-description">설명</label><textarea data-evidence-field="description" id="registration-description" name="description" rows="2" placeholder="사건 관련 공지 페이지 수집본입니다."></textarea></div>
+            <div class="reg-field"><label for="registration-purpose">수집 목적</label><input type="text" data-evidence-field="purpose" id="registration-purpose" name="purpose" placeholder="필요한 경우 입력"></div>
+            <div class="reg-field"><label for="registration-memo">메모</label><textarea data-evidence-field="memo" id="registration-memo" name="memo" rows="2" placeholder="필요한 내용을 입력하세요"></textarea></div>
+          </div>
+        </section>
+      </div>
+      <p class="registration-feedback" role="alert" data-registration-error hidden></p>
+      <footer class="reg-actions">
+        <a class="reg-button" href="chose_evidence.html" data-navigation-ready="true" title="취소">취소</a>
+        <div>
+        <button type="button" class="reg-button reg-primary" data-registration-primary>시연 결과 보기</button></div>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>

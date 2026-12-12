@@ -3,9 +3,10 @@
 
   const page = document.body.dataset.reportPage;
   if (!page) return;
+  const isPage5 = location.pathname.startsWith('/page5/');
   const savedPage = page === 'complete' || page === 'detail';
   const options = ['basic', 'preview', 'metadata', 'exif', 'hash', 'results', 'custody', 'url'];
-  const pendingOptions = new Set(['exif', 'custody']);
+  const pendingOptions = new Set(isPage5 ? ['exif'] : ['exif', 'custody']);
   const defaultOptions = options.filter(key => !pendingOptions.has(key));
   const optionNames = ['증거 기본 정보', '증거 미리보기', '메타데이터', 'EXIF 정보', 'SHA-256', '무결성 검증 결과', 'Chain of Custody', 'URL 수집 정보'];
   const statusNames = { NOT_VERIFIED: '미검증', MATCH: '일치', MISMATCH: '불일치', UNAVAILABLE: '검증 불가' };
@@ -166,7 +167,7 @@
   screen.setAttribute('aria-busy', 'true');
   try {
     profile = await window.EvidenceApi.profile();
-    if (profile) server = await import('./report-server.js?v=operation-feedback-1');
+    if (profile) server = await import('./report-server.js?v=page5-2');
     draftAuthor = profile?.name ?? 'user';
     if (page === 'info') {
       select('[data-report-value="author"]').textContent = draftAuthor;
@@ -204,6 +205,7 @@
       date: typeof value.date === 'string' ? value.date : fallback.date,
       id: typeof value.id === 'string' ? value.id : '',
       created: typeof value.created === 'string' ? value.created : '',
+      createdAt: typeof value.createdAt === 'string' ? value.createdAt : '',
       evidenceSnapshot: snapshot
     };
   }
@@ -276,7 +278,8 @@
   }
   if (savedPage) screen.hidden = false;
   if (page === 'detail') {
-    select('.rp-heading h1').textContent = isCurrent ? '보고서 상세' : '예시 보고서 상세';
+    const legacyHeading = select('.rp-heading h1');
+    if (legacyHeading) legacyHeading.textContent = isCurrent ? '보고서 상세' : '예시 보고서 상세';
     if (server || !isCurrent) select('[data-report-delete]')?.remove();
   }
 
@@ -321,7 +324,14 @@
   function renderValues(data) {
     const count = data.selected.length;
     const items = itemsFor(data);
+    const counts = items.reduce((total, item) => {
+      total[item.statusCode] = (total[item.statusCode] || 0) + 1;
+      return total;
+    }, {});
     const values = {
+      project: data.project || '—',
+      'summary-match': counts.MATCH || 0, 'summary-pending': counts.NOT_VERIFIED || 0,
+      'summary-mismatch': counts.MISMATCH || 0, 'summary-unavailable': counts.UNAVAILABLE || 0,
       title: data.title, author: data.author || '작성자 미기록', date: data.date,
       'created-label': data.legacyTime ? '생성 일시 (시간대 미기록)' : '생성 일시 (KST)',
       'date-label': data.legacyTime ? '작성일 (시간대 미기록)' : '작성일 (KST)',
@@ -357,11 +367,17 @@
         line.textContent = text;
         if (option) line.dataset.reportOptionSection = option;
         card.append(line);
+        return line;
       };
       addLine(`증거 ID: ${item.id} · 원본 파일: ${item.filename || item.name}`, 'basic');
       const registered = item.registeredAt ? `${formatDate(item.registeredAt)} (KST)` : `${item.date || '기록 없음'}${data.legacyTime && item.date ? ' (시간대 미기록)' : ''}`;
       addLine(`${item.type} · ${formatSize(item.size)} · 등록 일시 ${registered}`, 'basic');
-      addLine(`검증 상태: ${item.status}${item.lastVerification?.completedAt ? ` · 마지막 검증 ${formatDate(item.lastVerification.completedAt)} (KST)` : ''}`, 'results');
+      const status = addLine('검증 상태: ', 'results');
+      const badge = document.createElement('span');
+      badge.textContent = item.status;
+      if (isPage5 && item.status !== '일치') badge.className = 'report-status-flag';
+      status.append(badge);
+      if (item.lastVerification?.completedAt) status.append(` · 마지막 검증 ${formatDate(item.lastVerification.completedAt)} (KST)`);
       if (data.options.includes('basic') || data.options.includes('custody')) addLine(`등록자: ${item.registeredBy || '미기록'}`);
       if (item.lastVerification && (data.options.includes('results') || data.options.includes('custody'))) {
         addLine(`마지막 검증자: ${item.lastVerification.performedBy || '미기록'}`);
@@ -374,6 +390,23 @@
       const reference = typeof snapshot === 'string' ? snapshot
         : [snapshot?.sequenceNo, snapshot?.eventHash].filter(value => value != null && value !== '').join(' · ');
       if (reference) addLine(`관리 이력 기준점: ${reference}`, 'custody');
+      if (isPage5 && preview && data.options.includes('custody')) {
+        const label = addLine('Chain of Custody · 관리 이력', 'custody');
+        const list = document.createElement('ul');
+        label.after(list);
+        if (server) {
+          const note = addLine('관리 이력을 불러오는 중…', 'custody');
+          import('./custody.js?v=2').then(module => module.showPreviewCustody(item.id, list, note))
+            .catch(() => { note.textContent = '관리 이력을 불러오지 못했습니다.'; });
+        } else {
+          for (const entry of localCustodyLines(item)) {
+            const li = document.createElement('li');
+            li.textContent = entry;
+            list.append(li);
+          }
+          if (!list.children.length) addLine('기록된 관리 이력이 없습니다.', 'custody');
+        }
+      }
       container.append(card);
     });
     if (!items.length) {
@@ -402,7 +435,17 @@
   renderValues(report);
   if (page === 'detail') {
     renderEvidence(report);
-    if (isCurrent && report.options.includes('custody')) renderCustody(report);
+    if (isCurrent && report.options.includes('custody')) {
+      if (isPage5 && server) {
+        const status = select('[data-report-custody-empty]');
+        import('./custody.js').then(({ showReportCustody }) =>
+          showReportCustody(report, select('[data-report-custody-events]'), status)
+        ).catch(() => {
+          status.hidden = false;
+          status.textContent = '관리 이력을 불러올 수 없습니다. 잠시 후 다시 시도해 주세요.';
+        });
+      } else renderCustody(report);
+    }
     window.ReportPackages.show(report.id, Boolean(profile));
   }
 
@@ -423,9 +466,18 @@
     select('[data-report-custody-empty]').hidden = list.children.length > 0;
   }
 
+  function localCustodyLines(item) {
+    const entries = [];
+    if (item.registeredAt) entries.push(`증거 등록 · ${formatDate(item.registeredAt, true)} (KST) · ${item.registeredBy || '이름 미기록'}`);
+    const check = item.lastVerification;
+    if (check?.completedAt) entries.push(`마지막 검증 · ${formatDate(check.completedAt, true)} (KST) · ${check.performedBy || '이름 미기록'}`);
+    return entries;
+  }
+
   async function reportBlob(data) {
-    const { createReportPdf } = await import('./report-pdf.js');
-    return createReportPdf(data, itemsFor(data), formatDate);
+    if (server && isPage5) return server.previewPdf(data);
+    const { createReportPdf } = await import('./report-pdf.js?v=2');
+    return createReportPdf(data, itemsFor(data), formatDate, localCustodyLines);
   }
 
   if (page === 'preview') {
@@ -612,6 +664,12 @@
         saveDraft();
       });
       return;
+    }
+    if (input.dataset.reportOption === 'custody' && isPage5) {
+      input.disabled = false;
+      const card = input.closest('.report-option');
+      card?.querySelector('.report-option-pending-badge')?.remove();
+      card?.removeAttribute('data-report-pending');
     }
     input.checked = draft.options.includes(input.dataset.reportOption);
     if (server && !server.draftOptions.includes(input.dataset.reportOption)) {
