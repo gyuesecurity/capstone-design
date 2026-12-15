@@ -251,9 +251,10 @@ class PackageTests(unittest.IsolatedAsyncioTestCase):
         for suffix in ("", "/download"):
             response = await self.client.get(f"/api/reports/{self.report['id']}{suffix}", headers=self.owner)
             self.assertEqual(response.status_code, 200)
-        self.assertEqual((await self.create()).status_code, 403)
+        response = await self.create()
+        self.assertEqual((response.status_code, response.json()["detail"]), (403, packages.REMOVED_EVIDENCE))
         response = await self.client.get(f"/api/packages/{package_id}/download", headers=self.owner)
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual((response.status_code, response.json()["detail"]), (403, packages.REMOVED_EVIDENCE))
         self.assertEqual(self.stored_path(self.ev1).read_bytes(), ciphertext)
         with closing(self.raw()) as connection:
             for evidence_id in selected:

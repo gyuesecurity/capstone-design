@@ -67,6 +67,7 @@ ABORTED = "ABORTED"                             # 다른 증거 문제로 중단
 
 NO_DOWNLOAD = "다운로드 권한이 없는 증거가 포함되어 있습니다."
 REVOKED_DOWNLOAD = "다운로드 권한이 회수된 증거가 포함되어 있습니다."
+REMOVED_EVIDENCE = "목록에서 삭제된 증거가 포함되어 있어 패키지를 만들거나 내려받을 수 없습니다."
 REPORT_FILE_PROBLEM = "보고서 파일 문제가 해결되지 않아 패키지를 만들 수 없습니다."
 TOO_LARGE = "패키지에 넣을 원본 파일 크기의 합계가 200 MB를 넘어 패키지를 만들 수 없습니다."
 HASH_PROBLEM = "원본 해시가 기준 해시와 일치하지 않는 증거가 있어 패키지를 만들 수 없습니다."
@@ -143,6 +144,16 @@ def _deny_all(storage: Storage, user, lacking: list[tuple[str, bool]], message: 
         with closing(storage.connect()) as connection, write_transaction(connection):
             for evidence_id in visible:
                 append_event(connection, evidence_id, "ACCESS_DENIED", user, "FAILURE", {"requiredPermission": "DOWNLOAD"})
+    # 12/13: 소유자가 목록에서 삭제한 증거라서 못 쓰는 경우는 권한 문제가 아니므로 문구를 따로 씁니다. (상태 코드는 403 그대로)
+    hidden = [evidence_id for evidence_id, can_view in lacking if not can_view]
+    if hidden:
+        with closing(storage.connect()) as connection:
+            marks = ", ".join("?" * len(hidden))
+            removed = connection.execute(
+                f"SELECT 1 FROM evidence WHERE id IN ({marks}) AND id NOT IN (SELECT id FROM active_evidence) LIMIT 1",
+                hidden).fetchone()
+        if removed:
+            message = REMOVED_EVIDENCE
     raise HTTPException(403, message)
 
 
