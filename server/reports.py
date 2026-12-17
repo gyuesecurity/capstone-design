@@ -151,10 +151,11 @@ def build_bundle(report_id: str, created_at: str, author: str, title: str, proje
 _ACTIVE_ACTIONS = {"/JavaScript", "/Launch", "/ImportData", "/SubmitForm", "/ResetForm", "/GoToR", "/GoToE"}
 
 
-def check_report_pdf(data: bytes, report_id: str) -> None:
+def check_report_pdf(data: bytes, report_id: str, *, require_report_id: bool = True) -> None:
     """D가 만든 PDF를 저장하기 전에 확인합니다. 문제가 있으면 ValueError
 
     크기 · PDF로 열리는지 · 암호화 없음 · 자동 실행/스크립트/첨부 파일 없음 · 1쪽 본문에 reportId가 글자로 있음
+    require_report_id=False: 미리보기용 (12/17). 저장하지 않는 PDF라 보고서 ID 확인만 빼고 나머지 검사는 같습니다.
     """
     from pypdf import PdfReader  # 보고서를 만들 때만 필요
 
@@ -178,7 +179,7 @@ def check_report_pdf(data: bytes, report_id: str) -> None:
             action = annotation.get_object().get("/A")
             if action is not None and action.get_object().get("/S") in _ACTIVE_ACTIONS:
                 raise ValueError("PDF에 실행 동작이 있습니다.")
-    if report_id not in (reader.pages[0].extract_text() or ""):
+    if require_report_id and report_id not in (reader.pages[0].extract_text() or ""):
         raise ValueError("PDF 본문에서 보고서 ID를 찾지 못했습니다.")
 
 
@@ -249,8 +250,14 @@ def render_snapshot(storage, user, report_id, created_at, title, project, descri
 
 def preview_report(storage, user, title, project, description, selected, options):
     title, project, description, options = validate_request(title, project, description, selected, options)
-    _, pdf = render_snapshot(storage, user, f"RPT-{uuid.uuid4().hex}", utc_now(), title, project, description,
+    report_id = f"RPT-{uuid.uuid4().hex}"
+    _, pdf = render_snapshot(storage, user, report_id, utc_now(), title, project, description,
                              selected, options, preview=True)
+    # 12/17: 미리보기도 사용자에게 보내는 PDF이므로 저장할 때와 같은 안전 검사를 거칩니다. (보고서 ID 확인만 제외)
+    try:
+        check_report_pdf(pdf, report_id, require_report_id=False)
+    except Exception as error:
+        raise HTTPException(500, "생성된 PDF가 검사를 통과하지 못했습니다.") from error
     return pdf
 
 

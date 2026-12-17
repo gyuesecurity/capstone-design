@@ -25,6 +25,7 @@ import httpx
 
 from server import audit, custody, main, packages
 from server.crypto import KeyUnavailableError
+from server.routers import evidence as evidence_router
 from tests.test_reports import TEST_PASSWORD, tiny_pdf
 
 
@@ -216,6 +217,18 @@ class PackageTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.client.post("/api/packages", json={"reportId": self.report["id"]})).status_code, 401)
 
     # ---------------------------------------------------------------- 권한
+
+    async def test_evidence_removal_limit(self):
+        # 한 번에 최대 개수를 넘으면 아무것도 지우지 않고 422 (중복은 한 개로 셈)
+        limit = evidence_router.MAX_REMOVE_PER_REQUEST
+        too_many = [self.ev2] + [f"EV-{index:032x}" for index in range(limit)]
+        response = await self.client.post("/api/evidence/remove", headers=self.owner, json={"ids": too_many})
+        self.assertEqual((response.status_code, response.json()["detail"]),
+                         (422, f"증거는 한 번에 최대 {limit}개까지 삭제할 수 있습니다."))
+        self.assertEqual((await self.client.get(f"/api/evidence/{self.ev2}", headers=self.owner)).status_code, 200)
+        response = await self.client.post("/api/evidence/remove", headers=self.owner, json={"ids": [self.ev2] * (limit + 5)})
+        self.assertEqual((response.status_code, response.json()["removed"]), (200, [self.ev2]))  # 중복 제거 후 1개
+        self.assertEqual((await self.client.get(f"/api/evidence/{self.ev2}", headers=self.owner)).status_code, 404)
 
     async def test_folder_evidence_removal_is_atomic_and_preserves_history(self):
         await self.share(self.ev1, download=True)

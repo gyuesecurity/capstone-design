@@ -65,6 +65,7 @@ from ..stored_evidence import (
 from ..upload_checks import SNIFF_SIZE, file_signature_matches, trusted_mime_type
 
 router = APIRouter()
+MAX_REMOVE_PER_REQUEST = 500  # 증거 삭제 한 번에 최대 개수 (12/17)
 
 
 def owned_evidence(connection: sqlite3.Connection, user_id: str, evidence_id: str) -> sqlite3.Row:
@@ -195,6 +196,9 @@ def list_evidence(scope: str = "owned", user: sqlite3.Row = Depends(current_user
 def remove_evidence(payload: EvidenceRemoval, user: sqlite3.Row = Depends(current_user), storage: Storage = Depends(get_storage)):
     """소유한 증거를 한 번에 활성 목록에서 삭제합니다. 보존 기록과 원본은 유지합니다."""
     ids = list(dict.fromkeys(payload.ids))
+    # 12/17: 한 요청이 쓰기 잠금을 너무 오래 잡지 않도록 개수를 제한합니다. (중복을 뺀 개수 기준)
+    if len(ids) > MAX_REMOVE_PER_REQUEST:
+        raise HTTPException(422, f"증거는 한 번에 최대 {MAX_REMOVE_PER_REQUEST}개까지 삭제할 수 있습니다.")
     denied = None
     with closing(storage.connect()) as connection, write_transaction(connection):
         for evidence_id in ids:

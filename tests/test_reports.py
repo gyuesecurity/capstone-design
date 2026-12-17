@@ -296,6 +296,22 @@ class ReportTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((response.status_code, response.json()["detail"]), (500, detail))
         self.assertEqual(self.counts(), before)
 
+    async def test_preview_pdf_is_checked_like_saved_pdf(self):
+        body = {"title": "미리보기", "selected": [self.ev1], "options": ["basic"]}
+        before = self.counts()
+        # 정상: 미리보기는 보고서 ID가 1쪽에 없어도 통과 (저장하지 않는 PDF)
+        with mock.patch("server.reports.render_report_pdf", side_effect=lambda bundle, **context: tiny_pdf("PREVIEW")):
+            response = await self.client.post("/api/reports/preview", headers=self.owner, json=body)
+        self.assertEqual((response.status_code, response.headers["content-type"]), (200, "application/pdf"))
+        # 자동 실행·스크립트가 있거나 PDF가 아니면 보내지 않음
+        for effect in (lambda bundle, **context: b"not a pdf",
+                       lambda bundle, **context: tiny_pdf("PREVIEW", b"/OpenAction 3 0 R "),
+                       lambda bundle, **context: tiny_pdf("PREVIEW", b"/Names << /JavaScript 5 0 R >> ")):
+            with mock.patch("server.reports.render_report_pdf", side_effect=effect):
+                response = await self.client.post("/api/reports/preview", headers=self.owner, json=body)
+            self.assertEqual((response.status_code, response.json()["detail"]), (500, "생성된 PDF가 검사를 통과하지 못했습니다."))
+        self.assertEqual(self.counts(), before)  # 미리보기는 아무것도 저장하지 않음
+
     async def test_download_detects_file_problems(self):
         report = (await self.create()).json()
         with closing(self.raw()) as connection:
